@@ -1,0 +1,9 @@
+{
+  "name":"Artha — Personal finance",
+  "short_name":"Artha",
+  "start_url":"./",
+  "display":"standalone",
+  "background_color":"#f7f8f6",
+  "theme_color":"#ffda60",
+  "icons":[{"src":"./icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+}

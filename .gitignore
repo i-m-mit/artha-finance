@@ -1,0 +1,43 @@
+# Personal data, SQLite files and exported ledgers
+.artha-data/
+.artha-vault/
+artha-*.json
+.folio-data/
+.folio-vault/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.bak
+*.dump
+*.sql.gz
+folio-*.json
+*.csv
+backups/
+exports/
+receipts/
+
+# Credentials, environment overrides and TLS material
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.mobileprovision
+
+# Local tools and OS files (dist/ is the app source, not build output)
+.vscode/
+.idea/
+.DS_Store
+._*
+node_modules/
+coverage/
+*.log
+*.tmp

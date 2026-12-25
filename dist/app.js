@@ -1,0 +1,357 @@
+const {categories,monthKey,shift,sum,period,totals,balance,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}=Ledger
+const $=s=>document.querySelector(s)
+const main=$('main'), dialog=$('dialog')
+const paths={
+  user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
+  More:'M4 12h1m6 0h1m6 0h1M4 11h1v2H4zM11 11h1v2h-1zM18 11h1v2h-1z',
+  hide:'M3 3l18 18M10 5a12 12 0 0 1 12 7l-3 4M6 6l-4 6q6 10 15 6M9 9a4 4 0 0 0 6 6',
+  eye:'M2 12q10-15 20 0-10 15-20 0zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  Overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  Transactions:'M3 7h17l-4-4 M21 17H4l4 4',
+  Budgets:'M10 3A9.2 9.2 0 1 0 21 14H10z M14 2v8h8a9 9 0 0 0-8-8z',
+  Accounts:'M2 9l10-6 10 6H2z M5 12v6 M10 12v6 M14 12v6 M19 12v6 M2 21h20',
+  wallet:'M20 8V5a2 2 0 0 0-2-2L5 6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H4 M21 12h-5a2 2 0 0 0 0 4h5',
+  settings:'M9 4l1-2h4l1 2 2 1 2-.2 2 3.5-1.4 2v3.4l1.4 2-2 3.5-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3.5 1.4-2v-3.4L3 8.3l2-3.5L7 5z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+  calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2z M7 3v4m10-4v4M3 10h18',
+  chevron:'M6 9l6 6 6-6',plus:'M12 5v14M5 12h14',close:'M6 6l12 12M6 18L18 6',
+  income:'M18 6L6 18M6 6v12h12',expenses:'M6 18L18 6M6 6h12v12',
+  up:'M3 17l7-7 4 4 7-8m-7 0h7v7',down:'M3 7l7 7 4-4 7 8m-7 0h7v-7',
+  edit:'M4 15L16 3l5 5L9 20l-6 1z M13 6l5 5',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+  download:'M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4',
+  card:'M3 5h18v14H3zM3 10h18M6 15h4',next:'M9 6l6 6-6 6',prev:'M15 6l-6 6 6 6'
+}
+const icon=(name,size=18)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const btn=(action,html,cls='',id='',label='')=>`<button type="button" class="${cls}" data-action="${action}" data-id="${esc(id)}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''}>${html}</button>`
+const options=(items,sel)=>items.map(item=>{
+  const [v,t]=Array.isArray(item)?item:[item,item]
+  return `<option value="${esc(v)}" ${sel===v?'selected':''}>${esc(t)}</option>`
+}).join('')
+const dateLabel=(key,month='long',year='numeric')=>new Date(key+'-01T12:00:00').toLocaleDateString('en-GB',{month,year:year||undefined})
+const today=()=>monthKey(new Date())+'-'+String(new Date().getDate()).padStart(2,'0')
+const pages=['Overview','Transactions','Budgets','Accounts']
+const currencies={INR:'₹',USD:'$',EUR:'€',GBP:'£',CAD:'CA$',AUD:'A$'}
+// Preserve existing offline ledgers, passkeys and preferences in place.
+const storagePrefix=localStorage.getItem('artha.storagePrefix')||
+  (Object.keys(localStorage).some(key=>key.startsWith('folio.'))?'folio':'artha')
+localStorage.setItem('artha.storagePrefix',storagePrefix)
+let mode=localStorage.getItem(storagePrefix+'.mode')==='personal'?'personal':'demo'
+let snapshot
+let db,page='Overview',month=monthKey(new Date()),range=6,filters={},timer
+function load(){
+  snapshot=mode==="personal"?state.body:localStorage.getItem(storagePrefix+'.demo')
+  return Planner.upgrade(snapshot?JSON.parse(snapshot):mode==='demo'?sample(new Date()):blank())
+}
+window.addEventListener('storage',event=>{
+  if(mode==="demo"&&(event.key===storagePrefix+'.'+mode||event.key===null)&&!dialog.open){
+    db=load()
+    filters={}
+    render()
+    notify('Updated from another tab')
+  }
+})
+function notify(msg){
+  clearTimeout(timer)
+  $('#toast').textContent=msg
+  $('#toast').className='show'
+  timer=setTimeout(()=>$('#toast').className='',3000)
+}
+function save(msg){
+  if(mode==="personal")return savePersonal(msg)
+  const key=storagePrefix+'.'+mode
+  if(localStorage.getItem(key)!==snapshot){
+    db=load()
+    dialog.close()
+    filters={}
+    render()
+    alert('Another tab changed these records. Your last edit was not saved. Review the latest data and try again.')
+    return
+  }
+  try{
+    const next=JSON.stringify(db)
+    localStorage.setItem(key,next)
+    snapshot=next
+  }catch{
+    db=load()
+    dialog.close()
+    render()
+    alert('Unable to save. Check your browser storage.')
+    return
+  }
+  dialog.close();render();notify(msg)
+}
+const money=(value,digits=value%100?2:0)=> hiddenAmounts?'****':(value<0?'−':'')+currencies[db.currency]+(Math.abs(value)/100).toLocaleString(db.currency==='INR'?'en-IN':'en-US',{minimumFractionDigits:digits,maximumFractionDigits:2})
+const months=n=>Array.from({length:n},(_,i)=>shift(month,i-n+1))
+const colors=['#228967','#ff985d','#ffcf4b','#9881e8','#62b7dc','#e67c96','#77b785','#738ce1','#c88056','#ed92cb','#a4a7ae']
+function wave(){
+  return `<svg class="wave" viewBox="0 0 400 165" preserveAspectRatio="none" aria-hidden="true">${Array.from({length:29},(_,i)=>`<path d="M${90+i*5} 180 C${250+i*3} ${157-i*4} ${268+i*4} ${28+i*5} 423 ${45+i*4}" fill="none" stroke="#e49c00" opacity=".55" stroke-width="1"/>`).join('')}</svg>`
+}
+function spark(type){
+  const values=months(12).map(k=>totals(db,k)[type])
+  if(!Math.max(...values))return ''
+  const min=Math.min(...values),diff=Math.max(...values)-min||1
+  const pts=values.map((v,i)=>[i*10,41-36*(v-min)/diff])
+  let d='M'+pts[0]
+  pts.slice(1).forEach(([x,y],i)=>d+=` C${x-6} ${pts[i][1]} ${x-4} ${y} ${x} ${y}`)
+  return `<svg class="spark ${type}" viewBox="0 0 112 56" aria-hidden="true"><defs><linearGradient id="${type}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".27"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="${d}V56H0Z" fill="url(#${type})"/><path d="${d}" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`
+}
+function summary(){
+  const prev=shift(month,-1),a=totals(db,month),b=totals(db,prev)
+  return '<div class="summary">'+[['wallet','Total balance',totalBalance(db,month),totalBalance(db,prev)],['income','Income',a.income,b.income],['expenses','Expenses',a.expenses,b.expenses]].map(([key,title,v,old])=>{
+    const change=old?(v-old)/Math.abs(old)*100:null
+    const trend=change===null?'No previous data':`<b class="${change===0?'':(change>0)!==(key==='expenses')?'positive':'negative'}">${change?icon(change>0?'up':'down',15):''}${Math.abs(change).toFixed(1)}%</b> vs last month`
+    return `<section class="metric ${key}">${key==='wallet'?wave():spark(key)}<h3><span class="circle">${icon(key,19)}</span>${title}</h3><strong>${money(v,2)}</strong><div class="trend">${trend}</div></section>`
+  }).join('')+'</div>'
+}
+function cashflow(){
+  const data=months(range).map(key=>({key,...totals(db,key)}))
+  const peak=Math.max(10000,...data.flatMap(r=>[r.income,r.expenses]))/100
+  const base=10**Math.floor(Math.log10(peak/4))
+  const step=[1,1.5,2,2.5,3,4,5,6,8,10].find(x=>x*base*4>=peak)*base
+  const tick=v=>hiddenAmounts?'****':currencies[db.currency]+(v>=1e6?v/1e6+'M':v>=1000?v/1000+'k':v)
+  return `<section class="cashflow"><div class="heading"><h2>Cash flow</h2><select aria-label="Cash flow period" id="range">${options([3,6,12].map(n=>[n,'Last '+n+' months']),range)}</select></div>
+  <div class="legend"><span><i></i>Income</span><span><i></i>Expenses</span></div>
+  <div class="plot">${Array.from({length:5},(_,i)=>`<div class="gridline" style="bottom:${i*25}%"><span>${tick(step*i)}</span></div>`).join('')}
+  ${data.map(r=>btn('inspect',`<em style="height:${r.income/(step*4)}%"></em><em style="height:${r.expenses/(step*4)}%"></em><span>${dateLabel(r.key,'short',false)}</span><div class="tip">${dateLabel(r.key)}<br>Income: ${money(r.income)}<br>Expenses: ${money(r.expenses)}</div>`,'group',r.key)).join('')}</div></section>`
+}
+function breakdown(){
+  const cats=spending(db,month).filter(c=>c.amount),total=sum(cats)
+  const parts=cats.length>5?[...cats.slice(0,4),{cat:'Others',amount:sum(cats.slice(4))}]:cats
+  let start=0
+  const arcs=parts.map(({cat,amount},i)=>{
+    const length=100*amount/total, gap=parts.length===1?0:Math.min(.65,length/3)
+    const arc=`<circle cx="100" cy="100" r="84" stroke="${colors[i%colors.length]}" fill="none" stroke-width="30" pathLength="100" stroke-dasharray="${length-gap} ${100-length+gap}" stroke-dashoffset="${-start}" transform="rotate(-90 100 100)"><title>${esc(cat)}: ${money(amount)}</title></circle>`
+    start+=length;return arc
+  }).join('')
+  return `<section class="breakdown"><div class="heading"><h2>Spending by category</h2>${btn('details',icon('next'),'round','','View spending details')}</div>
+  <div class="split"><div class="ring"><svg viewBox="0 0 200 200">${arcs||'<circle cx="100" cy="100" r="84" fill="none" stroke="#efefeb" stroke-width="30"/>'}</svg><div>Total spent<strong>${money(total)}</strong></div></div>
+  <div class="rank">${parts.map(({cat,amount},i)=>btn(cat==='Others'?'details':'category',`<i style="background:${colors[i%colors.length]}"></i>${esc(cat)}<b>${money(amount)}</b>`,'',cat)).join('')||'No expenses this month'}</div></div></section>`
+}
+const logos={
+  Swiggy:'<svg viewBox="0 0 32 32" width="29"><path fill="white" d="M27 15H15v-4h5V7h-9v12h14l-9 10C11 24 5 19 5 13a11 11 0 0 1 22 2"/></svg>',
+  Netflix:'N',Uber:'Uber',
+  Amazon:'<svg viewBox="0 0 32 32" width="32"><text x="9" y="21" font-family="Georgia" font-weight="bold" font-size="26" fill="white">a</text><path stroke="#ffac28" stroke-width="2" d="M5 22q10 8 22 1m-4-1 5 .2-2 4" fill="none"/></svg>'
+}
+function avatar(r){
+  const known=Object.hasOwn(logos,r.name)
+  return `<span class="avatar ${known?r.name:''}">${known?logos[r.name]:esc(r.name.charAt(0).toUpperCase())}</span>`
+}
+const accountName=id=>db.accounts.find(a=>a.id===id)?.name
+function rows(){
+  const {q='',cat='',account='',type='',tag='',all=false}=filters
+  return [...(all?db.rows:period(db,month))].reverse().filter(r=>
+    (!cat||cat===r.cat)&&(!account||account===r.account||account===r.to)&&(!type||type===r.type)&&
+    (!tag||tagsFor(r).includes(tag))&&
+    [r.name,r.cat,accountName(r.account),accountName(r.to)||'',r.note||'',tagText(r)].join(' ').normalize().toLowerCase().includes(q.normalize().toLowerCase()))
+    .sort((a,b)=>b.date.localeCompare(a.date))
+}
+function table(recent=false){
+  const list=recent?rows().slice(0,5):rows()
+  if(!list.length)return '<div class="empty">No transactions to show.</div>'
+  return `<div class="row labels"><span>Transaction</span><span>Category</span><span>Account</span><span>Date</span><span>Amount</span><span></span></div>`+
+    list.map(r=>{
+      const tags=tagsFor(r).map(tag=>btn('hashtag','#'+esc(tag),'hashtag',tag)).join('')
+      const edit=btn('transaction',esc(r.name),'editRow',r.id,'Edit '+r.name)
+      return `<div class="row entry">
+        <span class="merchant">${avatar(r)}<span>${edit}${tags?'<span class="hashtags">'+tags+'</span>':''}</span></span>
+        <span><small class="tag c${db.categories.Expense.indexOf(r.cat)+1}">${esc(r.cat)}</small></span>
+        <span>${esc(accountName(r.account))}${r.to?' → '+esc(accountName(r.to)):''}</span>
+        <span>${new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</span>
+        <b class="${r.type==='Income'?'positive':''}">${r.type==='Expense'?'−':r.type==='Income'?'+':''}${money(r.amount,2)}</b>${icon('next',16)}
+      </div>`
+    }).join('')
+}
+const accountOptions=()=>db.accounts.map(a=>[a.id,a.name])
+const filter=(key,label,values)=>`<select aria-label="${label}" data-filter="${key}">${options([['',label],...values],filters[key])}</select>`
+function transactions(){
+  const tags=Planner.tags(db)
+  if(filters.tag&&!tags.includes(filters.tag))filters.tag=''
+  return `<section>${views()}<div class="filters"><label class="search">${icon('search')}<input id="query" placeholder="Search or #hashtag" value="${esc(filters.q||'')}"></label>
+  ${filter('type','All types',['Income','Expense','Transfer'])}${filter('cat','All categories',[...db.categories.Expense,...db.categories.Income,'Transfer'])}
+  ${filter('account','All accounts',accountOptions())}
+  ${filter('tag','All hashtags',tags.map(t=>[t,'#'+t]))}
+  <label class="check"><input id="all" type="checkbox" ${filters.all?'checked':''}>All dates</label>
+  ${btn('export',icon('download')+' CSV','border')}</div><div id="results">${table()}</div></section>`
+}
+function accounts(){
+  return `<section><div class="heading"><h2>Total balance · ${money(totalBalance(db,month),2)}</h2>${btn('account',icon('plus')+'Add account','border')}</div>
+  ${db.accounts.map(a=>`<div class="account"><span class="circle">${icon(a.kind==='Bank'?'Accounts':a.kind==='Cash'?'wallet':'card')}</span>${btn('history','<b>'+esc(a.name)+'</b><span>'+a.kind+'</span>','accountTitle',a.id)}<b>${money(balance(db,month,a.id),2)}</b>${btn('account',icon('edit'),'round',a.id,'Edit '+a.name)}</div>`).join('')}</section>`
+}
+function render(){
+  document.documentElement.classList.toggle("masked",hiddenAmounts)
+  $('nav').innerHTML=[...pages,'More'].map(p=>btn(p,icon(p)+p,(page===p||p==='More'&&extras.includes(page))?'active':'')).join('')
+  $('.tools').innerHTML=(mode==='demo'?btn('settings','Demo','demo'):'')+btn('mask',icon(hiddenAmounts?'hide':'eye',21),'round','',hiddenAmounts?'Show amounts':'Hide amounts')+btn('settings',icon('settings',21),'round','','Settings')+btn('settings',icon('user',19),'profile','','Profile and data')
+  main.innerHTML=`<div class="title"><div><h1>${page}</h1>${mode==="personal"?btn("sync",'<span id="dbStatus">'+esc(status)+'</span>',"dbBadge"):""}</div><div class="actions">${btn('month',icon('calendar')+dateLabel(month)+icon('chevron',15),'border')}${btn('transaction',icon('plus',20)+'Add transaction','primary')}</div></div>`+
+    (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Accounts'?accounts():more())
+}
+function modal(title,body,submit='',remove=''){
+  dialog.innerHTML=`<form><div class="heading"><h2>${title}</h2>${btn('close',icon('close',22),'round','','Close')}</div>${body}<div role="alert"></div>${submit?`<footer>${remove?btn('delete','Delete','danger'):''}${btn('close','Cancel','border')}<button class="primary">${submit}</button></footer>`:''}</form>`
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
+  return $('form')
+}
+const field=(label,key,value='',attrs='required maxlength="60"')=>`<label>${label}<input name="${key}" value="${esc(value)}" ${attrs}></label>`
+const amountField=(label,value,negative=false)=>field(label+' ('+currencies[db.currency]+')','amount',value===undefined?'':value/100,`type="number" min="${negative?-99999999999:0.01}" max="99999999999" step="0.01" placeholder="0.00" required`)
+const select=(label,key,values,value)=>`<label>${label}<select name="${key}" required>${options(values,value)}</select></label>`
+function bind(form,handler,remove){
+  form.onsubmit=e=>{
+    e.preventDefault()
+    const values=Object.fromEntries(new FormData(form))
+    for(const key in values)values[key]=values[key].trim()
+    if('name' in values&&!values.name)return error('Enter a name.')
+    if(values.amount)values.amount=Math.round(Number(values.amount)*100)
+    handler(values)
+  }
+  if(remove)form.querySelector('[data-action="delete"]').onclick=()=>{
+    const confirmForm=modal('Confirm deletion','<p>'+remove.message+'</p>','Delete')
+    confirmForm.onsubmit=e=>{e.preventDefault();remove.action();save('Deleted')}
+  }
+}
+function error(message){$('form [role=alert]').textContent=message}
+function transaction(id,scheduled=false){
+  const series=scheduled?db.schedules.find(s=>s.id===id):null
+  const row=series?{...series.entry,date:series.next}:db.rows.find(r=>r.id===id)
+  const r=row||{type:'Expense',date:month===monthKey(new Date())?today():month+'-01',account:filters.account||db.accounts[0].id,cat:filters.cat}
+  const form=modal(scheduled?(series?'Edit schedule':'Schedule transaction'):row?'Edit transaction':'Add transaction',`
+    <div class="segments">${['Expense','Income','Transfer'].map(t=>`<label><input type="radio" name="type" value="${t}" ${r.type===t?'checked':''}><span>${t}</span></label>`).join('')}</div>
+    <div class="nameVoice">${field('Name','name',r.name||'','required maxlength="60" placeholder="e.g. Groceries"')}${btn('voice','Voice','border')}</div>
+    <div class="pair">${amountField('Amount',r.amount)}${field('Date','date',r.date,'required type="date" min="1900-01-01" max="9999-12-31"')}</div>
+    <div class="pair">${select('Account','account',accountOptions(),r.account)}<div id="target"></div></div>
+    ${!row||scheduled?'<div class="pair">'+select('Repeat','frequency',Planner.frequencies,series?.frequency||(scheduled?'Monthly':'Once'))+dateField('Ends (optional)','end',series?.end||'',true)+'</div>':''}
+    ${field('Hashtags (optional)','tags',row?tagText({tags:r.tags}):filters.tag?'#'+filters.tag:'','placeholder="#travel #work" aria-describedby="tagHelp"')}
+    <p id="tagHelp">Separate tags with spaces or commas, or add #tags in the note.</p>
+    ${attachmentField(r)}${field('Note (optional)','note',r.note||'','maxlength="250"')}${mode==='demo'?'<p>Demo mode · Switch to personal in Settings for your own records.</p>':''}`,scheduled?'Save schedule':row?'Save changes':'Add transaction',row)
+  function target(){
+    const t=form.elements.type.value
+    const other=accountOptions().filter(([a])=>a!==form.elements.account.value)
+    $('#target').innerHTML=t==='Transfer'?(other.length?select('To account','to',other,r.to):'<p>Add another account first.</p>'):select('Category','cat',db.categories[t],r.cat)
+  }
+  const receipt=wireAttachment(form,r)
+  const repeat=form.elements.frequency
+  if(repeat){
+    const updateEnd=()=>{
+      form.elements.end.disabled=repeat.value==='Once'
+      form.elements.end.closest('label').style.visibility=repeat.value==='Once'?'hidden':'visible'
+    }
+    repeat.onchange=updateEnd
+    updateEnd()
+  }
+  target()
+  form.onchange=e=>{if(e.target.name==='type'||(e.target.name==='account'&&form.elements.type.value==='Transfer'))target()}
+  bind(form,v=>{
+    if(v.type==='Transfer'){
+      if(!v.to||v.to===v.account)return error('Choose a different destination account.')
+      v.cat='Transfer'
+    }
+    try{v.tags=parseTags(v.tags)}catch(err){return error(err.message)}
+    if(receipt.busy)return error('Please wait for the photo to finish loading.')
+    if(receipt.data)v.receipt=receipt.data
+    const {frequency,end,date}=v
+    delete v.frequency
+    delete v.end
+    if(scheduled||(!row&&(frequency!=='Once'||date>today()))){
+      if(end&&end<date)return error('End date must be on or after the first date.')
+      const schedule={id:id||uid(),next:date,frequency,anchor:series&&series.next===date?series.anchor:Number(date.slice(-2)),end:frequency==='Once'?'':end,entry:v,paused:series?.paused||false}
+      if(series)Object.assign(series,schedule)
+      else db.schedules.push(schedule)
+      Planner.postDue(db,today())
+      page='Schedules';filters={};save('Schedule saved')
+      return
+    }
+    const entry={...v,id:id||uid()}
+    if(row)db.rows[db.rows.indexOf(row)]=entry
+    else db.rows.push(entry)
+    month=v.date.slice(0,7);filters={};save(row?'Transaction updated':'Transaction added')
+  },series?{message:'End this schedule? Posted transactions will be kept.',action:()=>db.schedules.splice(db.schedules.indexOf(series),1)}:row&&{message:'Delete this transaction and update balances?',action:()=>db.rows.splice(db.rows.indexOf(row),1)})
+}
+function account(id){
+  const a=db.accounts.find(a=>a.id===id)
+  const canDelete=a&&db.accounts.length>1&&!Planner.entries(db).some(r=>r.account===id||r.to===id)&&!db.views.some(v=>v.filters.account===id)
+  const form=modal(a?'Edit account':'Add account',field('Account name','name',a?.name||'')+select('Type','kind',['Bank','Cash','Credit card','Investment','Other'],a?.kind)+amountField('Opening balance',a?.opening||0,true)+'<p>Opening balances apply before all recorded transactions. Enter outstanding debt as a negative amount.</p>'+(a&&!canDelete?'<p>Only unused accounts can be deleted. Keep at least one account.</p>':''),'Save account',canDelete)
+  bind(form,({name,kind,amount})=>{
+    if(db.accounts.some(b=>a!==b&&b.name.toLowerCase()===name.toLowerCase()))return error('That account name already exists.')
+    if(a)Object.assign(a,{name,kind,opening:amount})
+    else db.accounts.push({id:uid(),name,kind,opening:amount})
+    save('Account saved')
+  },canDelete&&{message:'Delete this account?',action:()=>db.accounts.splice(db.accounts.indexOf(a),1)})
+}
+function calendar(year=Number(month.slice(0,4))){
+  modal('Choose month',`<div class="heading">${btn('year',icon('prev'),'round',Math.max(1900,year-1),'Previous year')}<b>${year}</b>${btn('year',icon('next'),'round',Math.min(9999,year+1),'Next year')}</div><div class="months">${Array.from({length:12},(_,i)=>{
+    const k=year+'-'+String(i+1).padStart(2,'0')
+    return btn('selectMonth',dateLabel(k,'short',false),k===month?'primary':'border',k)
+  }).join('')}</div>${btn('selectMonth','This month','border',monthKey(new Date()))}`)
+}
+function settings(){
+  const demo=mode==='demo'
+  const form=modal('Settings',`<div class="mode"><b>${demo?'Demo':'Personal'} workspace</b><p>${demo?'Explore with sample data. Switch to personal to track your own finances separately.':'Check the SQLite status on your dashboard. Export a backup regularly.'}</p>${btn('switch',demo?'Switch to personal':'Explore demo','primary')}</div>
+    ${preferences()}
+    ${select('Display currency','currency',Object.entries(currencies).map(([k,v])=>[k,k+' ('+v+')']),db.currency)}
+    <p>Changes the currency label without converting amounts.</p>
+    <div class="pair">${btn('backup','Export backup','border')}${btn('restore','Restore backup','border')}</div><input hidden id="file" type="file" accept=".json">`,'Save settings')
+  bind(form,v=>{db.currency=v.currency;save('Settings saved')})
+  $('#file').onchange=async e=>{
+    const file=e.target.files[0]
+    if(!file)return
+    try{
+      const data=JSON.parse(await file.text())
+      validate(data)
+      const confirmForm=modal('Restore backup?',`<p>Replace all ${mode} records with ${data.rows.length} transactions and ${data.accounts.length} accounts? This cannot be undone.</p>`,'Restore')
+      bind(confirmForm,()=>{db=data;filters={};save('Backup restored')})
+    }catch{error('Invalid Artha backup. Choose a JSON file exported from Settings.')}
+  }
+}
+function download(text,ext){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob([text],{type:ext==='csv'?'text/csv':'application/json'}))
+  a.download='artha-'+mode+'-'+today()+'.'+ext
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+function csv(){
+  const body=rows().map(r=>[r.date,r.name,r.type,r.cat,accountName(r.account),accountName(r.to)||'',(r.amount/100).toFixed(2),db.currency,r.note||'',tagText(r)])
+  const quote=v=>'"'+(/^[=+@\-\t\r]/.test(v)?"'":'')+v.replaceAll('"','""')+'"'
+  download('Date,Name,Type,Category,Account,Destination,Amount,Currency,Note,Hashtags\r\n'+body.map(row=>row.map(quote).join(',')).join('\r\n'),'csv')
+}
+function details(){
+  modal('Spending by category','<p>'+dateLabel(month)+'</p>'+spending(db,month).filter(r=>r.amount).map(({cat,amount},i)=>btn('category',`<i style="background:${colors[i%colors.length]}"></i>${esc(cat)}<b>${money(amount)}</b>`,'detail',cat)).join('')+'<b>Total spent: '+money(totals(db,month).expenses)+'</b>')
+}
+function go(p,f={}){
+  page=p;filters=f;dialog.close();render();post();window.scrollTo(0,0)
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-action]')
+  if(!button)return
+  const {action,id}=button.dataset
+  if(pages.includes(action))return go(action)
+  switch(action){
+    default:featureClick(action,id);break
+    case 'month':calendar();break
+    case 'year':calendar(Number(id));break
+    case 'selectMonth':month=id;filters.all=false;dialog.close();render();break
+    case 'inspect':month=id;go('Transactions');break
+    case 'category':go('Transactions',{cat:id});break
+    case 'hashtag':go('Transactions',{...filters,tag:id});break
+    case 'history':go('Transactions',{account:id,all:true});break
+    case 'switch':
+      mode=mode==='demo'?'personal':'demo';localStorage.setItem(storagePrefix+'.mode',mode)
+      dialog.close();page="Overview";filters={};month=monthKey(new Date());startWorkspace();break
+    case 'close':dialog.close();break
+    case 'backup':download(JSON.stringify(db),'json');break
+    case 'restore':$('#file').click();break
+    case 'export':csv();break
+    case 'settings':settings();break
+    case 'details':details();break
+    case 'account':account(id);break
+    case 'transaction':transaction(id);break
+    case 'budget':budget(id);break
+  }
+})
+main.onchange=e=>{
+  const el=e.target
+  if(el.id==='query')return // Already filtered on input; keep the clicked row mounted on blur.
+  if(el.id==='range'){range=Number(el.value);$('.cashflow').outerHTML=cashflow();return}
+  if(el.id==='all')filters.all=el.checked
+  if(el.dataset.filter)filters[el.dataset.filter]=el.value
+  if($('#results'))$('#results').innerHTML=table()
+}
+main.oninput=e=>{if(e.target.id==='query'){filters.q=e.target.value;$('#results').innerHTML=table()}}

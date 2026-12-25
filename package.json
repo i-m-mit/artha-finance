@@ -1,0 +1,14 @@
+{
+  "name": "artha-finance",
+  "description": "A local-first personal finance tracker with SQLite, recurring transactions, budgets, and encrypted device sync.",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "test": "node --test"
+  }
+}

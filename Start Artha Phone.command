@@ -1,0 +1,5 @@
+#!/bin/zsh -l
+cd -- "${0:A:h}" || exit 1
+echo "Mac: http://127.0.0.1:4174 uses SQLite. Phone: use the Wi-Fi URL for previews; pair only over HTTPS."
+echo 'Keep this window open. Press Control-C to stop.'
+HOST=0.0.0.0 PORT=4174 node server.mjs
