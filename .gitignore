@@ -41,3 +41,8 @@ node_modules/
 coverage/
 *.log
 *.tmp
+
+# Local Xcode settings and builds
+xcuserdata/
+DerivedData/
+ios/build/

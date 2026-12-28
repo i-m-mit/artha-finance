@@ -1,6 +1,6 @@
 let annual=false
 let hiddenAmounts=localStorage.getItem(storagePrefix+'.hide')==='yes'
-const extras=['Schedules','Insights','Categories','Tags','Loans','Card bills']
+const extras=['Accounts','Schedules','Categories','Tags','Loans','Card bills']
 const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 const dateField=(label,key,value,optional=false)=>field(label,key,value,'type="date" min="1900-01-01" max="9999-12-31" '+(optional?'':'required'))
 const item=(title,sub,actions)=>`<div class="line"><div><b>${title}</b><p>${sub}</p></div><div class="actions">${actions}</div></div>`
@@ -9,17 +9,34 @@ const empty=text=>`<p class="empty">${text}</p>`
 const add=(action,title,id='')=>btn(action,icon('plus')+title,'border',id)
 const panel=(title,actions,body)=>`<section class="panel"><div class="heading"><h2>${title}</h2>${actions}</div>${body}</section>`
 function more(){
-  const tabs=extras.map(t=>btn(t,t,page===t?'active':'')).join('')
-  const content=[schedules,insights,categoryList,tagList,loans,bills][extras.indexOf(page)]
+  const badges=[['wallet','accent'],['calendar','blue'],['Overview','purple'],['tag','pink'],['user','income'],['card','amber','orange']]
+  const tabs=extras.map((t,i)=>btn(t,badge(badges[i])+t,page===t?'active':'')).join('')
+  const content=[accounts,schedules,categoryList,tagList,loans,bills][extras.indexOf(page)]
   return '<div class="tabs">'+tabs+'</div>'+content()
+}
+function budgetGauge(limits){
+  const spent=sum(limits),total=limits.reduce((n,l)=>n+l.limit,0)
+  const ratio=spent/total
+  return `<div class="gauge" style="--progress:var(--${ratio>=1?'expense':ratio>=.8?'amber':'accent'})">
+    <div class="dial">
+      <svg viewBox="0 0 240 128" aria-hidden="true" fill="none" stroke-linecap="round" stroke-width="16">
+        <path d="M8 120a112 112 0 0 1 224 0" stroke="var(--line)"/>
+        ${spent?`<path d="M8 120a112 112 0 0 1 224 0" stroke="var(--progress)" pathLength="100" stroke-dasharray="${Math.min(100,ratio*100)} 100"/>`:''}
+      </svg>
+      <div>${spent>total?'Over budget':'Remaining'}<b>${money(Math.abs(total-spent),2)}</b></div>
+    </div>
+    <div class="heading"><div>Spent<b>${money(spent,2)}</b></div><div>Budget<b>${money(total,2)}</b></div></div>
+  </div>`
 }
 function budgets(){
   const data=Planner.limits(db,month,annual)
+  const rows=data.map(({cat,amount,limit,ratio})=>btn('budget',`
+    <div class="heading"><b>${badge(categoryBadge(cat))}${esc(cat)}</b><span class="${ratio>=1?'negative':ratio>=.8?'warning':''}">${Math.floor(ratio*100)}% ${icon('edit',15)}</span></div>
+    <div class="track"><div style="width:${Math.min(100,ratio*100)}%;background:${categoryColor(cat)}"></div></div>
+    <span>${money(amount)} of ${money(limit)} · ${money(Math.abs(limit-amount))} ${ratio>1?'over budget':'left'}</span>`,'budget',cat)).join('')
   return '<div class="tabs">'+btn('monthly','Monthly',annual?'':'active')+btn('yearly','Yearly',annual?'active':'')+'</div>'+
     panel(annual?'Yearly · '+month.slice(0,4):dateLabel(month),data.length<db.categories.Expense.length?add('budget','Add budget'):'',
-      data.map(({cat,amount,limit,ratio})=>btn('budget',`<div class="heading"><b>${esc(cat)}</b><span>${money(amount)} of ${money(limit)} ${icon('edit',15)}</span></div>
-        <div class="track"><div style="width:${Math.min(100,ratio*100)}%;background:${ratio>=1?'#ef7955':ratio>=.8?'#e7ad23':'var(--green)'}"></div></div>
-        <span class="${ratio>=1?'negative':''}">${money(Math.abs(limit-amount))} ${ratio>1?'over budget':'left'} · ${Math.floor(ratio*100)}% used</span>`,'budget',cat)).join('')||empty('Add a spending limit to track your budget.'))
+      rows?`<div class="budgetLayout">${budgetGauge(data)}<div>${rows}</div></div>`:empty('Add a spending limit to track your budget.'))
 }
 function budget(id){
   const limits=annual?db.yearly:db.budgets
@@ -60,7 +77,7 @@ function insights(){
 }
 function categoryList(){
   return ['Expense','Income'].map(type=>panel(type+' categories',add('newCat','Add category',type),
-    db.categories[type].map(c=>item(btn('category',esc(c),'link',''+c),db.rows.filter(r=>r.cat===c).length+' transactions',edit('editCat',c,c))).join(''))).join('')
+    db.categories[type].map(c=>item(btn('category',badge(categoryBadge(c))+esc(c),'link',''+c),db.rows.filter(r=>r.cat===c).length+' transactions',edit('editCat',c,c))).join(''))).join('')
 }
 function categoryEditor(type,id=''){
   const canRemove=id&&db.categories[type].length>1&&!Planner.entries(db).some(r=>r.cat===id)&&!db.budgets[id]&&!db.yearly[id]
@@ -205,7 +222,7 @@ function preferences(){
 function featureClick(action,id){
   if(extras.includes(action))return go(action)
   switch(action){
-    case 'More':go('Schedules');break
+    case 'More':go('Accounts');break
     case 'schedule':transaction(id,true);break
     case 'pause':{
       const s=db.schedules.find(s=>s.id===id)

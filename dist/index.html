@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="./icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Artha">
-<meta name="theme-color" content="#ffda60">
+<meta name="theme-color" content="#5040cf">
 <link rel="icon" type="image/png" href="./icon.png">
 <link rel="stylesheet" href="style.css">
 <script defer src="ledger.js"></script>
@@ -19,7 +19,16 @@
 </head>
 <body>
 <header><div class="wrap bar">
-<button class="brand" data-action="Overview"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><path d="M1 33 14 3h8l13 30h-9L18 13 10 33Z" fill="currentColor"/><path d="M18 23 23 33H13Z" fill="#f5bb22"/></svg>Artha</button>
+<button class="brand" data-action="Overview"><svg width="36" height="36" viewBox="0 0 56 56" aria-hidden="true">
+  <defs><linearGradient id="brandGradient" x2="1" y2=".7">
+    <stop stop-color="#302ea6"/><stop offset=".55" stop-color="#5c45d9"/><stop offset="1" stop-color="#8759fa"/>
+  </linearGradient></defs>
+  <path fill="url(#brandGradient)" d="M0 0H56V56H0Z"/>
+  <g transform="translate(10 10)">
+    <path d="M1 33 14 3h8l13 30h-9L18 13 10 33Z" fill="white"/>
+    <path d="M18 23 23 33H13Z" fill="#90f4d1"/>
+  </g>
+</svg>Artha</button>
 <nav></nav><div class="tools"></div>
 </div></header>
 <main class="wrap"></main>

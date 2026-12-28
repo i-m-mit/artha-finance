@@ -1,0 +1,222 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		A00000000000000000000001 = {
+			isa = PBXProject;
+			attributes = { LastUpgradeCheck = 1600; };
+			buildConfigurationList = A00000000000000000000008;
+			developmentRegion = en;
+			knownRegions = (en, Base);
+			mainGroup = A00000000000000000000002;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (A00000000000000000000005, B00000000000000000000005);
+		};
+		A00000000000000000000002 = {
+			isa = PBXGroup;
+			children = (B00000000000000000000003, A00000000000000000000003, A00000000000000000000004);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000003 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Artha;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000004 = {
+			isa = PBXGroup;
+			children = (B00000000000000000000006, A00000000000000000000006);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000005 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000009;
+			buildPhases = (A00000000000000000000007, A0000000000000000000000E, A0000000000000000000000F);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (A00000000000000000000003);
+			name = Artha;
+			productName = Artha;
+			productReference = A00000000000000000000006;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000006 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = Artha.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A00000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000E = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000F = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000008 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A0000000000000000000000A, A0000000000000000000000B);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000009 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A0000000000000000000000C, A0000000000000000000000D);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A0000000000000000000000A = {
+			isa = XCBuildConfiguration;
+			buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; };
+			name = Debug;
+		};
+		A0000000000000000000000B = {
+			isa = XCBuildConfiguration;
+			buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = iphoneos; SWIFT_COMPILATION_MODE = wholemodule; };
+			name = Release;
+		};
+		A0000000000000000000000C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+                INFOPLIST_KEY_NSMicrophoneUsageDescription = "Speak a transaction description and amount.";
+                INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turn a spoken transaction into text on this iPhone.";
+                INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your Artha ledger with Face ID.";
+                INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to the Artha server on your Mac for encrypted sync.";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.Artha;
+				PRODUCT_NAME = Artha;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A0000000000000000000000D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+                INFOPLIST_KEY_NSMicrophoneUsageDescription = "Speak a transaction description and amount.";
+                INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turn a spoken transaction into text on this iPhone.";
+                INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock your Artha ledger with Face ID.";
+                INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to the Artha server on your Mac for encrypted sync.";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.Artha;
+				PRODUCT_NAME = Artha;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		B00000000000000000000003 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ArthaUITests;
+			sourceTree = "<group>";
+		};
+		B00000000000000000000005 = {
+			dependencies = (B0000000000000000000000A);
+			buildConfigurationList = B00000000000000000000009;
+			productReference = B00000000000000000000006;
+			productType = com.apple.product-type.bundle.ui-testing;
+			productName = ArthaUITests;
+			isa = PBXNativeTarget;
+			fileSystemSynchronizedGroups = (B00000000000000000000003);
+			buildPhases = (B00000000000000000000007, B0000000000000000000000E, B0000000000000000000000F);
+			name = ArthaUITests;
+			buildRules = ();
+		};
+		B00000000000000000000006 = {
+			path = ArthaUITests.xctest;
+			isa = PBXFileReference;
+			includeInIndex = 0;
+			explicitFileType = wrapper.cfbundle;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		B00000000000000000000007 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B00000000000000000000009 = {
+			isa = XCConfigurationList;
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+			buildConfigurations = (B0000000000000000000000C, B0000000000000000000000D);
+		};
+		B0000000000000000000000C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MARKETING_VERSION = 0.1.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = ArthaUITests;
+				SWIFT_VERSION = 5.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.ArthaUITests;
+				CURRENT_PROJECT_VERSION = 1;
+				TEST_TARGET_NAME = Artha;
+			};
+			name = Debug;
+		};
+		B0000000000000000000000D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MARKETING_VERSION = 0.1.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = ArthaUITests;
+				SWIFT_VERSION = 5.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.ArthaUITests;
+				CURRENT_PROJECT_VERSION = 1;
+				TEST_TARGET_NAME = Artha;
+			};
+			name = Release;
+		};
+		B0000000000000000000000E = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0000000000000000000000F = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0000000000000000000000A = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000005;
+			targetProxy = B0000000000000000000000B;
+		};
+		B0000000000000000000000B = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000005;
+			remoteInfo = Artha;
+		};
+	};
+	rootObject = A00000000000000000000001;
+}

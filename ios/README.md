@@ -1,0 +1,45 @@
+# Artha for iPhone
+
+Open `ios/Artha.xcodeproj` in Xcode 16 or later. Choose the Artha scheme and an iPhone simulator, then press ⌘R. For a physical phone, choose a signing team and replace `com.example.Artha` with your own bundle identifier.
+
+<img src="../docs/iphone-light.png" width="270" alt="Demo dashboard in light mode"> <img src="../docs/iphone-dark.png" width="270" alt="Demo dashboard in dark mode">
+
+[Activity](../docs/iphone-activity.png) · [Budgets](../docs/iphone-budgets.png) · [Month picker](../docs/iphone-month.png)
+
+## Explore
+
+The first launch creates an empty personal ledger with a Cash account. **More → Explore demo** opens a separate year of sample activity. **Switch to personal** returns to your own ledger. Demo never syncs.
+
+- **Overview** shows balances through the selected month and that month's income and expenses. Tap the month to jump to a date.
+- **More → Accounts** shows individual balances for the selected month. Tap an account for its history or its pencil to change its name, type or opening balance. Negative opening balances represent debt.
+- **+** records income, expenses and transfers. Tap Voice and say “Coffee 120”, or type it and tap Parse description. Review before saving. Voice requires microphone permission and a supported on-device speech model. Keyboard dictation works as an alternative. Add hashtags in the field or notes, and attach one photo from Photos. Tap a transaction to edit or delete it.
+- **Activity** searches descriptions, notes, accounts, categories and hashtags. Expand Filters & saved views to combine filters, include all dates or save a view. CSV exports the matching transactions.
+- **Budgets** sets monthly and yearly category limits. Overview shows alerts from 80% usage.
+- **Insights** compares spending, net cash flow and the prior three months. Tap a cash-flow month or a spending category to inspect its transactions.
+- **More** manages scheduled transactions, card reminders, loans, categories, tags, currency, appearance and app lock. Currency changes the label only. Repayments stay separate from account balances. Record card payments as transfers.
+
+Future and repeating transactions are scheduled. Missed entries post when Artha opens or returns to the foreground. Pause or edit the next date to skip occurrences. Card reminders start seven days before the due date. No payments are initiated and no background posting or push notifications run while closed.
+
+## Backups and pairing
+
+The app keeps separate snapshots in Application Support with iOS complete file protection. Deleting the app can erase local records. **More → Export backup** saves an unencrypted JSON file compatible with the web app. Keep it private. **Restore backup** replaces the active ledger after confirmation. Restoring while paired also sends the restored ledger to your Mac. CSV cannot be restored.
+
+For an existing personal ledger, follow the [Mac HTTPS setup](../docs/guide.md#pairing-an-iphone-with-the-mac-database). Open **More → On this iPhone** in personal mode. Enter the trusted HTTPS origin, including the port, and the code from the Mac. Export any local records before confirming replacement. Pairing downloads the Mac ledger without merging. Never publish the server or share the code.
+
+The sync row shows the current status. Artha checks on save, on return and every 30 seconds while active. Offline edits stay in the local snapshot until synced. If both copies changed, export the iPhone copy before choosing the Mac version. Disconnect to keep the iPhone copy without syncing.
+
+**More → App lock** sets a device-specific PIN with optional Face ID or Touch ID. The lock covers the interface when the app goes into the background. The eye button hides displayed amounts. Editing fields, photos, percentages and exports can still contain sensitive information. Pairing keys and PIN verification data are kept in the device Keychain and excluded from ledger exports.
+
+## Verification
+
+Run these from the repository root on macOS with Xcode, SQLite CLI and Node.js 20+.
+
+```sh
+swiftc ios/Artha/Ledger.swift ios/Artha/Sync.swift ios/Tests/main.swift -o /tmp/artha-ledger-tests
+node ios/Tests/interop.mjs /tmp/artha-ledger-tests
+node --test
+```
+
+The test harness uses synthetic records and a temporary SQLite store. It exchanges encrypted demo snapshots between Swift and Web Crypto, checks that a stale write is rejected and runs the web validator on the result. It leaves the personal database untouched.
+
+Press ⌘U on a simulator to test account creation, expense entry, relaunch, budget usage, navigation and workspace isolation. Before using personal records, check biometric unlock, voice, photo selection and HTTPS pairing with a disposable ledger on your device.
