@@ -18,6 +18,7 @@
 </p>
 
 <p align="center">
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-you-can-do">Features</a> ·
   <a href="docs/guide.md">User guide</a> ·
@@ -25,20 +26,29 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-![Artha web dashboard showing a demo month's balances, six months of cash flow and spending by category](docs/dashboard.png)
+## Screenshots
 
-[Web dashboard in dark mode](docs/dashboard-dark.png) · [Budgets in a mobile browser](docs/web-budgets.png)
+### Web dashboard
 
-## Artha on iPhone
+Check your balance, income and expenses at a glance. The demo below shows six months of cash flow alongside December’s spending by category. Select a bar or category to see the transactions behind it.
 
-<p align="center">
-  <img src="docs/iphone-light.png" width="24%" alt="Overview with balances and a grocery budget alert">
-  <img src="docs/iphone-activity.png" width="24%" alt="Activity with color-coded categories and a friends hashtag">
-  <img src="docs/iphone-budgets.png" width="24%" alt="Monthly budget with remaining balance and category limits">
-  <img src="docs/iphone-dark.png" width="24%" alt="Overview in dark mode">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
+  <img src="docs/dashboard.png" width="100%" alt="December web overview showing ₹85,000 in income, ₹42,650 in expenses and four budget alerts">
+</picture>
 
-The native SwiftUI app works offline on its own. Start with a blank ledger, explore a year of sample transactions or bring over a web backup. If you want both devices to stay in sync, you can pair the app with a Mac on your network.
+[Light dashboard](docs/dashboard.png) · [Dark dashboard](docs/dashboard-dark.png) · [Budgets in a mobile browser](docs/web-budgets.png)
+
+### Artha on iPhone
+
+| Overview | Activity | Budgets |
+| :---: | :---: | :---: |
+| [![Overview with a grocery budget alert above recent transactions](docs/iphone-light.png)](docs/iphone-light.png) | [![Activity showing five transactions and a meal tagged #friends](docs/iphone-activity.png)](docs/iphone-activity.png) | [![Monthly budget gauge showing ₹3,000 remaining out of ₹11,000](docs/iphone-budgets.png)](docs/iphone-budgets.png) |
+| Check alerts and recent purchases. | Filter by account, category or hashtag. | See what’s left in each category. |
+
+[Dark mode](docs/iphone-dark.png) · [Month picker](docs/iphone-month.png) · [iPhone setup](ios/README.md)
+
+The native SwiftUI app works offline. Open **More → Accounts** to manage balances and view account history. To try the screens above with sample data, choose **More → Explore demo**. The web and iPhone screenshots use separate demo ledgers, so their totals differ.
 
 ## What you can do
 
