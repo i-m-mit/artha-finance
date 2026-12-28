@@ -31,3 +31,19 @@ jobs:
         run: |
           for file in *.mjs dist/*.js; do node --check "$file"; done
           node --test
+
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test native ledger
+        run: |
+          swiftc ios/Artha/Ledger.swift ios/Artha/Sync.swift ios/Tests/main.swift -o "$RUNNER_TEMP/artha-tests"
+          node ios/Tests/interop.mjs "$RUNNER_TEMP/artha-tests"
+      - name: Build for iPhone Simulator
+        run: |
+          xcodebuild -project ios/Artha.xcodeproj -scheme Artha -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

@@ -2,13 +2,28 @@ const {categories,monthKey,shift,sum,period,totals,balance,totalBalance,spending
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog')
 const paths={
+  dining:'M4 3v6q0 3 3 3t3-3V3M7 3v18M19 21V3q-5 2-5 11h5',
+  bag:'M4 8h16l1 13H3zM8 10V6a4 4 0 0 1 8 0v4',
+  car:'M3 17v-6l2-6h14l2 6v6H3zM3 11h18M6 14h1m10 0h1M5 18v2m14-2v2',
+  film:'M3 3h18v18H3zM7 3v18M17 3v18M3 12h18M3 7h4m10 0h4M3 17h4m10 0h4',
+  bolt:'M14 2 4 14h7l-1 8 10-13h-7z',
+  cart:'M2 4h3l3 12h11l3-9H6M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0M20 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+  heart:'M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6z',
+  plane:'M2 10l8-2V4q2-5 4 0v4l8 2v3l-8-1v6l3 2v1l-5-1-5 1v-1l3-2v-6l-8 1z',
+  school:'M2 9 12 4l10 5-10 5zM6 12v5q6 5 12 0v-5M22 9v7',
+  case:'M3 7h18v14H3zM8 7V3h8v4M3 12h18M12 11v3',
+  laptop:'M4 5h16v12H4zM2 20h20',
+  refund:'M9 5 3 11l6 6M4 11h10q7 0 7 8',
+  cash:'M2 5h20v14H2zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5 12h.1M19 12h.1',
+  tag:'M3 3h9l10 10-9 9L3 12zM8 8h.1',
   user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
   More:'M4 12h1m6 0h1m6 0h1M4 11h1v2H4zM11 11h1v2h-1zM18 11h1v2h-1z',
   hide:'M3 3l18 18M10 5a12 12 0 0 1 12 7l-3 4M6 6l-4 6q6 10 15 6M9 9a4 4 0 0 0 6 6',
   eye:'M2 12q10-15 20 0-10 15-20 0zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
-  Overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  Overview:'M2 11 12 3l10 8M5 9v12h5v-7h4v7h5V9',
   Transactions:'M3 7h17l-4-4 M21 17H4l4 4',
-  Budgets:'M10 3A9.2 9.2 0 1 0 21 14H10z M14 2v8h8a9 9 0 0 0-8-8z',
+  Budgets:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  Insights:'M3 20V10h4v10zM10 20V4h4v16zM17 20v-7h4v7z',
   Accounts:'M2 9l10-6 10 6H2z M5 12v6 M10 12v6 M14 12v6 M19 12v6 M2 21h20',
   wallet:'M20 8V5a2 2 0 0 0-2-2L5 6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H4 M21 12h-5a2 2 0 0 0 0 4h5',
   settings:'M9 4l1-2h4l1 2 2 1 2-.2 2 3.5-1.4 2v3.4l1.4 2-2 3.5-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3.5 1.4-2v-3.4L3 8.3l2-3.5L7 5z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -30,7 +45,7 @@ const options=(items,sel)=>items.map(item=>{
 }).join('')
 const dateLabel=(key,month='long',year='numeric')=>new Date(key+'-01T12:00:00').toLocaleDateString('en-GB',{month,year:year||undefined})
 const today=()=>monthKey(new Date())+'-'+String(new Date().getDate()).padStart(2,'0')
-const pages=['Overview','Transactions','Budgets','Accounts']
+const pages=['Overview','Transactions','Budgets','Insights']
 const currencies={INR:'₹',USD:'$',EUR:'€',GBP:'£',CAD:'CA$',AUD:'A$'}
 // Preserve existing offline ledgers, passkeys and preferences in place.
 const storagePrefix=localStorage.getItem('artha.storagePrefix')||
@@ -83,9 +98,45 @@ function save(msg){
 }
 const money=(value,digits=value%100?2:0)=> hiddenAmounts?'****':(value<0?'−':'')+currencies[db.currency]+(Math.abs(value)/100).toLocaleString(db.currency==='INR'?'en-IN':'en-US',{minimumFractionDigits:digits,maximumFractionDigits:2})
 const months=n=>Array.from({length:n},(_,i)=>shift(month,i-n+1))
-const colors=['#228967','#ff985d','#ffcf4b','#9881e8','#62b7dc','#e67c96','#77b785','#738ce1','#c88056','#ed92cb','#a4a7ae']
+// Match Badge.category and Badge.account in ios/Artha/Palette.swift.
+// Only predefined names reach the SVG and CSS attributes.
+const categoryBadges = new Map([
+  ['Food & dining',['dining','amber','orange']],
+  ['Shopping',['bag','blue','cyan']],
+  ['Transport',['car','accent','indigo']],
+  ['Entertainment',['film','pink','rose']],
+  ['Bills & utilities',['bolt','expense','red']],
+  ['Housing',['Overview','purple','violet']],
+  ['Groceries',['cart','income','green']],
+  ['Health',['heart','expense','rose']],
+  ['Travel',['plane','aqua','teal']],
+  ['Education',['school','blue']],
+  ['Salary',['case','income','mint']],
+  ['Freelance',['laptop','accent']],
+  ['Investments',['up','income']],
+  ['Refunds',['refund','blue']],
+  ['Transfer',['Transactions','aqua']],
+  ['Others',['More','muted']]
+])
+const accountBadges = new Map([
+  ['Bank',['Accounts','blue']],['Cash',['cash','income']],
+  ['Credit card',['card','amber','orange']],['Investment',['up','purple']]
+])
+const customColors=['blue','pink','income','amber','purple','aqua']
+function categoryBadge(name){
+  if(categoryBadges.has(name))return categoryBadges.get(name)
+  const index=new TextEncoder().encode(name).reduce((n,b)=>(31*n+b)%customColors.length,0)
+  return ['tag',customColors[index]]
+}
+function categoryColor(name){
+  const [,ink,fill=ink]=categoryBadge(name)
+  return 'var(--'+fill+')'
+}
+function badge([symbol,ink,fill=ink]){
+  return `<span class="avatar" style="--ink:var(--${ink});--fill:var(--${fill})">${icon(symbol,19)}</span>`
+}
 function wave(){
-  return `<svg class="wave" viewBox="0 0 400 165" preserveAspectRatio="none" aria-hidden="true">${Array.from({length:29},(_,i)=>`<path d="M${90+i*5} 180 C${250+i*3} ${157-i*4} ${268+i*4} ${28+i*5} 423 ${45+i*4}" fill="none" stroke="#e49c00" opacity=".55" stroke-width="1"/>`).join('')}</svg>`
+  return `<svg class="wave" viewBox="0 0 200 180" aria-hidden="true" fill="none" stroke="white" stroke-opacity=".16" stroke-width="1.2">${Array.from({length:9},(_,i)=>`<ellipse cx="196" cy="196" rx="${56+7*i}" ry="${83+7*i}" transform="rotate(32 196 196)"/>`).join('')}</svg>`
 }
 function spark(type){
   const values=months(12).map(k=>totals(db,k)[type])
@@ -119,23 +170,14 @@ function breakdown(){
   const cats=spending(db,month).filter(c=>c.amount),total=sum(cats)
   const parts=cats.length>5?[...cats.slice(0,4),{cat:'Others',amount:sum(cats.slice(4))}]:cats
   let start=0
-  const arcs=parts.map(({cat,amount},i)=>{
+  const arcs=parts.map(({cat,amount})=>{
     const length=100*amount/total, gap=parts.length===1?0:Math.min(.65,length/3)
-    const arc=`<circle cx="100" cy="100" r="84" stroke="${colors[i%colors.length]}" fill="none" stroke-width="30" pathLength="100" stroke-dasharray="${length-gap} ${100-length+gap}" stroke-dashoffset="${-start}" transform="rotate(-90 100 100)"><title>${esc(cat)}: ${money(amount)}</title></circle>`
+    const arc=`<circle cx="100" cy="100" r="84" stroke="${categoryColor(cat)}" fill="none" stroke-width="30" pathLength="100" stroke-dasharray="${length-gap} ${100-length+gap}" stroke-dashoffset="${-start}" transform="rotate(-90 100 100)"><title>${esc(cat)}: ${money(amount)}</title></circle>`
     start+=length;return arc
   }).join('')
   return `<section class="breakdown"><div class="heading"><h2>Spending by category</h2>${btn('details',icon('next'),'round','','View spending details')}</div>
-  <div class="split"><div class="ring"><svg viewBox="0 0 200 200">${arcs||'<circle cx="100" cy="100" r="84" fill="none" stroke="#efefeb" stroke-width="30"/>'}</svg><div>Total spent<strong>${money(total)}</strong></div></div>
-  <div class="rank">${parts.map(({cat,amount},i)=>btn(cat==='Others'?'details':'category',`<i style="background:${colors[i%colors.length]}"></i>${esc(cat)}<b>${money(amount)}</b>`,'',cat)).join('')||'No expenses this month'}</div></div></section>`
-}
-const logos={
-  Swiggy:'<svg viewBox="0 0 32 32" width="29"><path fill="white" d="M27 15H15v-4h5V7h-9v12h14l-9 10C11 24 5 19 5 13a11 11 0 0 1 22 2"/></svg>',
-  Netflix:'N',Uber:'Uber',
-  Amazon:'<svg viewBox="0 0 32 32" width="32"><text x="9" y="21" font-family="Georgia" font-weight="bold" font-size="26" fill="white">a</text><path stroke="#ffac28" stroke-width="2" d="M5 22q10 8 22 1m-4-1 5 .2-2 4" fill="none"/></svg>'
-}
-function avatar(r){
-  const known=Object.hasOwn(logos,r.name)
-  return `<span class="avatar ${known?r.name:''}">${known?logos[r.name]:esc(r.name.charAt(0).toUpperCase())}</span>`
+  <div class="split"><div class="ring"><svg viewBox="0 0 200 200">${arcs||'<circle cx="100" cy="100" r="84" fill="none" stroke="var(--line)" stroke-width="30"/>'}</svg><div>Total spent<strong>${money(total)}</strong></div></div>
+  <div class="rank">${parts.map(({cat,amount})=>btn(cat==='Others'?'details':'category',`${badge(categoryBadge(cat))}${esc(cat)}<b>${money(amount)}</b>`,'',cat)).join('')||'No expenses this month'}</div></div></section>`
 }
 const accountName=id=>db.accounts.find(a=>a.id===id)?.name
 function rows(){
@@ -152,12 +194,14 @@ function table(recent=false){
   return `<div class="row labels"><span>Transaction</span><span>Category</span><span>Account</span><span>Date</span><span>Amount</span><span></span></div>`+
     list.map(r=>{
       const tags=tagsFor(r).map(tag=>btn('hashtag','#'+esc(tag),'hashtag',tag)).join('')
+      const account=esc(accountName(r.account))+(r.to?' → '+esc(accountName(r.to)):'')
+      const category=categoryBadge(r.cat)
       const edit=btn('transaction',esc(r.name),'editRow',r.id,'Edit '+r.name)
       return `<div class="row entry">
-        <span class="merchant">${avatar(r)}<span>${edit}${tags?'<span class="hashtags">'+tags+'</span>':''}</span></span>
-        <span><small class="tag c${db.categories.Expense.indexOf(r.cat)+1}">${esc(r.cat)}</small></span>
-        <span>${esc(accountName(r.account))}${r.to?' → '+esc(accountName(r.to)):''}</span>
-        <span>${new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</span>
+        <span class="merchant">${badge(category)}<span>${edit}${tags?'<span class="hashtags">'+tags+'</span>':''}</span></span>
+        <span><small class="tag" style="--ink:var(--${category[1]});--fill:${categoryColor(r.cat)}">${esc(r.cat)}</small></span>
+        <span>${account}</span>
+        <span>${new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}<span class="compactMeta"> · ${esc(r.cat)} · ${account}</span></span>
         <b class="${r.type==='Income'?'positive':''}">${r.type==='Expense'?'−':r.type==='Income'?'+':''}${money(r.amount,2)}</b>${icon('next',16)}
       </div>`
     }).join('')
@@ -176,14 +220,14 @@ function transactions(){
 }
 function accounts(){
   return `<section><div class="heading"><h2>Total balance · ${money(totalBalance(db,month),2)}</h2>${btn('account',icon('plus')+'Add account','border')}</div>
-  ${db.accounts.map(a=>`<div class="account"><span class="circle">${icon(a.kind==='Bank'?'Accounts':a.kind==='Cash'?'wallet':'card')}</span>${btn('history','<b>'+esc(a.name)+'</b><span>'+a.kind+'</span>','accountTitle',a.id)}<b>${money(balance(db,month,a.id),2)}</b>${btn('account',icon('edit'),'round',a.id,'Edit '+a.name)}</div>`).join('')}</section>`
+  ${db.accounts.map(a=>`<div class="account">${badge(accountBadges.get(a.kind)||['wallet','accent'])}${btn('history','<b>'+esc(a.name)+'</b><span>'+a.kind+'</span>','accountTitle',a.id)}<b>${money(balance(db,month,a.id),2)}</b>${btn('account',icon('edit'),'round',a.id,'Edit '+a.name)}</div>`).join('')}</section>`
 }
 function render(){
   document.documentElement.classList.toggle("masked",hiddenAmounts)
   $('nav').innerHTML=[...pages,'More'].map(p=>btn(p,icon(p)+p,(page===p||p==='More'&&extras.includes(page))?'active':'')).join('')
   $('.tools').innerHTML=(mode==='demo'?btn('settings','Demo','demo'):'')+btn('mask',icon(hiddenAmounts?'hide':'eye',21),'round','',hiddenAmounts?'Show amounts':'Hide amounts')+btn('settings',icon('settings',21),'round','','Settings')+btn('settings',icon('user',19),'profile','','Profile and data')
   main.innerHTML=`<div class="title"><div><h1>${page}</h1>${mode==="personal"?btn("sync",'<span id="dbStatus">'+esc(status)+'</span>',"dbBadge"):""}</div><div class="actions">${btn('month',icon('calendar')+dateLabel(month)+icon('chevron',15),'border')}${btn('transaction',icon('plus',20)+'Add transaction','primary')}</div></div>`+
-    (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Accounts'?accounts():more())
+    (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Insights'?insights():more())
 }
 function modal(title,body,submit='',remove=''){
   dialog.innerHTML=`<form><div class="heading"><h2>${title}</h2>${btn('close',icon('close',22),'round','','Close')}</div>${body}<div role="alert"></div>${submit?`<footer>${remove?btn('delete','Delete','danger'):''}${btn('close','Cancel','border')}<button class="primary">${submit}</button></footer>`:''}</form>`
@@ -215,7 +259,7 @@ function transaction(id,scheduled=false){
   const r=row||{type:'Expense',date:month===monthKey(new Date())?today():month+'-01',account:filters.account||db.accounts[0].id,cat:filters.cat}
   const form=modal(scheduled?(series?'Edit schedule':'Schedule transaction'):row?'Edit transaction':'Add transaction',`
     <div class="segments">${['Expense','Income','Transfer'].map(t=>`<label><input type="radio" name="type" value="${t}" ${r.type===t?'checked':''}><span>${t}</span></label>`).join('')}</div>
-    <div class="nameVoice">${field('Name','name',r.name||'','required maxlength="60" placeholder="e.g. Groceries"')}${btn('voice','Voice','border')}</div>
+    <div class="nameVoice"><div id="entryBadge"></div>${field('Name','name',r.name||'','required maxlength="60" placeholder="e.g. Groceries"')}${btn('voice','Voice','border')}</div>
     <div class="pair">${amountField('Amount',r.amount)}${field('Date','date',r.date,'required type="date" min="1900-01-01" max="9999-12-31"')}</div>
     <div class="pair">${select('Account','account',accountOptions(),r.account)}<div id="target"></div></div>
     ${!row||scheduled?'<div class="pair">'+select('Repeat','frequency',Planner.frequencies,series?.frequency||(scheduled?'Monthly':'Once'))+dateField('Ends (optional)','end',series?.end||'',true)+'</div>':''}
@@ -226,6 +270,9 @@ function transaction(id,scheduled=false){
     const t=form.elements.type.value
     const other=accountOptions().filter(([a])=>a!==form.elements.account.value)
     $('#target').innerHTML=t==='Transfer'?(other.length?select('To account','to',other,r.to):'<p>Add another account first.</p>'):select('Category','cat',db.categories[t],r.cat)
+  }
+  function updateBadge(){
+    $('#entryBadge').innerHTML=badge(categoryBadge(form.elements.cat?.value || 'Transfer'))
   }
   const receipt=wireAttachment(form,r)
   const repeat=form.elements.frequency
@@ -238,7 +285,11 @@ function transaction(id,scheduled=false){
     updateEnd()
   }
   target()
-  form.onchange=e=>{if(e.target.name==='type'||(e.target.name==='account'&&form.elements.type.value==='Transfer'))target()}
+  updateBadge()
+  form.onchange=e=>{
+    if(e.target.name==='type'||(e.target.name==='account'&&form.elements.type.value==='Transfer'))target()
+    if(['type','cat'].includes(e.target.name))updateBadge()
+  }
   bind(form,v=>{
     if(v.type==='Transfer'){
       if(!v.to||v.to===v.account)return error('Choose a different destination account.')
@@ -313,7 +364,7 @@ function csv(){
   download('Date,Name,Type,Category,Account,Destination,Amount,Currency,Note,Hashtags\r\n'+body.map(row=>row.map(quote).join(',')).join('\r\n'),'csv')
 }
 function details(){
-  modal('Spending by category','<p>'+dateLabel(month)+'</p>'+spending(db,month).filter(r=>r.amount).map(({cat,amount},i)=>btn('category',`<i style="background:${colors[i%colors.length]}"></i>${esc(cat)}<b>${money(amount)}</b>`,'detail',cat)).join('')+'<b>Total spent: '+money(totals(db,month).expenses)+'</b>')
+  modal('Spending by category','<p>'+dateLabel(month)+'</p>'+spending(db,month).filter(r=>r.amount).map(({cat,amount})=>btn('category',`${badge(categoryBadge(cat))}${esc(cat)}<b>${money(amount)}</b>`,'detail',cat)).join('')+'<b>Total spent: '+money(totals(db,month).expenses)+'</b>')
 }
 function go(p,f={}){
   page=p;filters=f;dialog.close();render();post();window.scrollTo(0,0)

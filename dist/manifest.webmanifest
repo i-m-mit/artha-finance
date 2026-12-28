@@ -3,7 +3,7 @@
   "short_name":"Artha",
   "start_url":"./",
   "display":"standalone",
-  "background_color":"#f7f8f6",
-  "theme_color":"#ffda60",
-  "icons":[{"src":"./icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+  "background_color":"#f4f5fc",
+  "theme_color":"#5040cf",
+  "icons":[{"src":"./icon.png","sizes":"1024x1024","type":"image/png","purpose":"any maskable"}]
 }
