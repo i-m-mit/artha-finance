@@ -31,8 +31,14 @@ struct UPIDraft: Codable, Identifiable {
     guard flat.contains(#/(?i)\b(paid|sent|debited|successful|success|completed|transferred|payment done)\b/#)
     else { throw ScanError.unreadable }
 
+    // Google Pay repeats the amount in a confirmation. Vision can misread
+    // ₹ there too; don't treat R or ₴ as INR outside a UPI confirmation.
+    var amountText = flat
+    if flat.contains(#/(?i)\bUPI\b/#) {
+      amountText = flat.replacing(#/(?i)\bpayment of [R₴](?=\s*[0-9][0-9,.]* completed\b)/#, with: "Payment of ₹")
+    }
     var values = Set<String>()
-    for match in flat.matches(of: #/(?i)(?:₹|INR\b|Rs\.?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![0-9.,])/#) {
+    for match in amountText.matches(of: #/(?i)(?:₹|INR\b|Rs\.?)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![0-9.,])/#) {
       let raw = String(match.1).replacingOccurrences(of: ",", with: "")
       if let n = Decimal(string: raw, locale: Locale(identifier: "en_US_POSIX")),
         n > 0, n < 1_000_000_000_000 {

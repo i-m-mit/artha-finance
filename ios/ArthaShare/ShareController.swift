@@ -80,9 +80,9 @@ private struct SharePayment: View {
           try VNImageRequestHandler(cgImage: picture).perform([request])
           let lines = request.results?.compactMap { observation -> String? in
             guard let line = observation.topCandidates(1).first?.string else { return nil }
-            // Vision sometimes reads the rupee symbol as a leading 7. Never
-            // strip a real digit solely because the amount starts with 7.
-            if line.wholeMatch(of: #/7\s*\d[\d,]*(?:\.\d{1,2})?/#) != nil,
+            // Vision can read ₹ as 7, ₴ or R. Verify the glyph before
+            // replacing it so a real leading 7 is never stripped by text alone.
+            if line.wholeMatch(of: #/[7₴R]\s*\d[\d,]*(?:\.\d{1,2})?/#) != nil,
               hasRupeeBars(picture, observation.boundingBox) {
               return "₹" + line.dropFirst()
             }

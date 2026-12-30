@@ -8,6 +8,15 @@ let ambiguous = try UPIDraft.parse("Payment successful\nTo: Corner Store\nRs. 45
 precondition(ambiguous.amount.isEmpty && ambiguous.day.isEmpty && ambiguous.payee == "Corner Store")
 let splitAmount = try UPIDraft.parse("Sent to Alice\n₹\n1,23,456.78\nDec 5, 2026")
 precondition(splitAmount.day == "2026-12-05" && splitAmount.amount == "123456.78")
+let googlePay = "To Tea Shop\n₴50\nPay again\nCompleted\n30 Dec 2026, 4:22pm\nBank 0212\nPayment of R50 completed\nUPI reference number\n123456789012"
+let tea = try UPIDraft.parse(googlePay)
+precondition(tea.amount == "50" && tea.payee == "Tea Shop" && tea.day == "2026-12-30")
+let conflicting = try UPIDraft.parse(googlePay + "\nBalance ₹900")
+precondition(conflicting.amount.isEmpty)
+let otherCurrency = try UPIDraft.parse("To Tea Shop\nPayment of R50 completed")
+precondition(otherCurrency.amount.isEmpty)
+let leadingSeven = try UPIDraft.parse("To Tea Shop\nPayment of ₹750 completed\nUPI")
+precondition(leadingSeven.amount == "750")
 for text in ["Payment pending", "Failed", "Received from Amit", "Refunded", "Payment request"] {
   do {
     _ = try UPIDraft.parse(text + "\n₹500\nPaid to Shop")
