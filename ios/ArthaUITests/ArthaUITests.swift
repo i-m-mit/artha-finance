@@ -2,6 +2,39 @@ import XCTest
 
 final class ArthaUITests: XCTestCase {
   @MainActor
+  func testWidgetShortcuts() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-testLedger", UUID().uuidString]
+    func open(_ action: String) {
+      app.open(URL(string: "artha-finance://widget/" + action)!)
+    }
+    open("expense")
+    let description = app.textFields["Description"]
+    XCTAssertTrue(description.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Expense"].isSelected)
+    description.tap()
+    description.typeText("Unsaved")
+    // Application.open performs a cold launch; use the system for a warm link.
+    XCUIDevice.shared.system.open(URL(string: "artha-finance://widget/budget")!)
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let confirm = springboard.alerts.buttons["Open"]
+    if confirm.waitForExistence(timeout: 2) { confirm.tap() }
+    XCTAssertEqual(description.value as? String, "Unsaved")
+    app.buttons["Cancel"].tap()
+    XCTAssertTrue(app.navigationBars["Budgets"].waitForExistence(timeout: 5))
+    open("voice")
+    XCTAssertTrue(app.buttons["Start voice entry"].waitForExistence(timeout: 5))
+    open("inbox")
+    XCTAssertTrue(app.navigationBars["UPI Inbox"].waitForExistence(timeout: 5))
+    open("renewals")
+    XCTAssertTrue(app.navigationBars["Subscriptions"].waitForExistence(timeout: 5))
+    open("overview")
+    XCTAssertTrue(app.staticTexts["dashboardBalance"].waitForExistence(timeout: 5))
+    open("spending")
+    XCTAssertTrue(app.buttons["Clear · Expense"].waitForExistence(timeout: 5))
+  }
+
+  @MainActor
   func testSubscriptionLifecycle() {
     let app = XCUIApplication()
     app.launchArguments = ["-testLedger", UUID().uuidString]

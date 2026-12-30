@@ -1,6 +1,6 @@
 # Artha for iPhone
 
-Open `ios/Artha.xcodeproj` in Xcode 16 or later. Choose the Artha scheme and an iPhone simulator, then press ⌘R. For a physical phone, use the same signing team for Artha and ArthaShare. If you change the app's bundle identifier, set the extension's identifier to the same value followed by `.Share`. The app uses Keychain Sharing to read the extension's draft inbox.
+Open `ios/Artha.xcodeproj` in Xcode 16 or later. Choose the Artha scheme and an iPhone simulator, then press ⌘R. For a physical phone, use the same signing team for Artha, ArthaShare and ArthaWidgets. To change the bundle ID, set the project-level `ARTHA_BUNDLE_ID` build setting. The app, extensions and Keychain groups derive their identifiers from it.
 
 <img src="../docs/iphone-light.png" width="270" alt="Demo dashboard in light mode"> <img src="../docs/iphone-dark.png" width="270" alt="Demo dashboard in dark mode">
 
@@ -20,6 +20,19 @@ The first launch creates an empty personal ledger with a Cash account. **More �
 - **More** manages scheduled transactions, card reminders, loans, categories, tags, currency, appearance and app lock. Currency changes the label only. Repayments stay separate from account balances. Record card payments as transfers.
 
 Future and repeating transactions are scheduled. Missed entries post when Artha opens or returns to the foreground. Pause or edit the next date to skip occurrences. Card reminders start seven days before the due date. No payments are initiated and no background posting or push notifications run while closed.
+
+## Widgets
+
+Open Artha once after installing. On the Home Screen, touch and hold an empty area, choose **Edit → Add Widget**, then search for **Artha**. Add each widget separately:
+
+- **Monthly balance** opens Overview for the current month. Tap **+** for a new expense.
+- **Spent today** compares seven days of expenses. Tap to see this month's expenses in Activity.
+- **Quick entry** opens a new expense or the **UPI Inbox**. Its badge counts screenshots awaiting review, not payments made.
+- **Budget & renewals** compares spending in budgeted categories with monthly limits. Tap the ring for Budgets or the next seven days of renewals and trials for Subscriptions.
+
+For Lock Screen shortcuts, touch and hold the Lock Screen, choose **Customize → Lock Screen**, then add **Add expense**, **UPI Inbox** or **Voice entry** below the clock. They show no financial amounts. Voice entry waits for you to tap **Start voice entry** in Artha. Shortcuts respect app lock and wait for an open editor to close. Nothing is saved just by tapping a widget.
+
+The widget extension can read a device-only summary and a separate pending count, not your ledger, screenshots, drafts, PIN or pairing keys. **Hide amounts** or enabling **App lock** removes financial details from the summary. The pending count remains visible. Artha requests a refresh after changes; iOS controls when the display updates. Open Artha to post scheduled transactions, sync or refresh a new month.
 
 ## Share a UPI screenshot
 
@@ -42,7 +55,7 @@ The sync row shows the current status. Artha checks on save, on return and every
 Run these from the repository root on macOS with Xcode, SQLite CLI and Node.js 20+.
 
 ```sh
-swiftc ios/Artha/Ledger.swift ios/Artha/Sync.swift ios/Shared/UPIDraft.swift ios/Tests/main.swift -o /tmp/artha-ledger-tests
+swiftc ios/Artha/Ledger.swift ios/Artha/Sync.swift ios/Shared/UPIDraft.swift ios/WidgetShared/WidgetSnapshot.swift ios/Artha/WidgetBridge.swift ios/Tests/main.swift -o /tmp/artha-ledger-tests
 node ios/Tests/interop.mjs /tmp/artha-ledger-tests
 node --test
 ```

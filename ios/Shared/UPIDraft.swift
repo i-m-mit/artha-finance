@@ -95,7 +95,7 @@ enum UPIInbox {
     let result = SecItemAdd(item as CFDictionary, nil)
     guard result == errSecSuccess || result == errSecDuplicateItem else { throw UPIDraft.ScanError.storage }
   }
-  static func pending() throws -> [UPIDraft] {
+  private static func matches() throws -> [[String: Any]] {
     var q = query
     q[kSecReturnAttributes as String] = true
     q[kSecMatchLimit as String] = kSecMatchLimitAll
@@ -105,8 +105,12 @@ enum UPIInbox {
     guard result == errSecSuccess, let attributes = items as? [[String: Any]] else {
       throw UPIDraft.ScanError.storage
     }
+    return attributes
+  }
+  static func count() throws -> Int { try matches().count }
+  static func pending() throws -> [UPIDraft] {
     // Password items require a separate data query per match.
-    return try attributes.map { item -> UPIDraft in
+    return try matches().map { item -> UPIDraft in
       var single = query
       single[kSecAttrAccount as String] = item[kSecAttrAccount as String]
       single[kSecReturnData as String] = true

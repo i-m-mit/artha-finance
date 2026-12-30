@@ -23,6 +23,7 @@ enum Page: String, CaseIterable {
 enum FormKind {
   case account(Account?)
   case entry(Entry?, Schedule?, Bool)
+  case quickExpense(voice: Bool)
   case newSubscription
   case payment(UPIDraft)
   case budget(String, Bool)
@@ -57,12 +58,20 @@ extension Date {
   @Published var locked = false
   @Published var annual = false
   @Published var payments: [UPIDraft] = []
+  @Published var overviewDetail: WidgetDestination?
+  private var widgetDay = ""
+  func publishWidgets() {
+    guard ready, testID == nil else { return }
+    let snapshot = db.widgetSnapshot(on: Date(), demo: demo, hidden: masked || Lock.enabled)
+    widgetDay = WidgetCache.summary.publish(snapshot) ? snapshot.day : ""
+  }
   private var offeredPayments = Set<String>()
-  func checkPayments() {
+  func checkPayments(offer: Bool = true) {
     guard ready, !locked, testID == nil else { return }
     do {
       payments = try UPIInbox.pending()
-      guard modal == nil, !demo, db.currency == "INR", error.isEmpty,
+      WidgetCache.inbox.publish(payments.count)
+      guard offer, modal == nil, overviewDetail != .inbox, !demo, db.currency == "INR", error.isEmpty,
         let draft = payments.first(where: { !offeredPayments.contains($0.id) })
       else { return }
       offeredPayments.insert(draft.id)
@@ -74,6 +83,7 @@ extension Date {
       try UPIInbox.remove(draft)
       offeredPayments.remove(draft.id)
       payments.removeAll { $0.id == draft.id }
+      if let count = try? UPIInbox.count() { WidgetCache.inbox.publish(count) }
     } catch { self.error = error.localizedDescription }
   }
   var revision = UUID()
@@ -94,7 +104,7 @@ extension Date {
       ?? URL.applicationSupportDirectory.appending(path: "Artha")
     return LedgerFile(url: root.appending(path: sample ? "demo.json" : "ledger.json"))
   }
-  func open(_ sample: Bool) {
+  func open(_ sample: Bool, offerPayments: Bool = true) {
     do {
       let target = file(sample)
       if sample && !FileManager.default.fileExists(atPath: target.url.path) {
@@ -107,17 +117,20 @@ extension Date {
       filter = Filters()
       month = Date()
       page = .home
+      overviewDetail = nil
       status = state.pair == nil ? "On this iPhone" : "Waiting for Mac"
       conflict = false
       if testID == nil { UserDefaults.standard.set(sample, forKey: "demo") }
+      publishWidgets()
       refresh()
-      checkPayments()
+      if offerPayments { checkPayments() }
     } catch { self.error = "Couldn’t open this ledger. The file was left unchanged." }
   }
   func persist(_ next: Snapshot) throws {
     try file(demo).save(next.ledger, pair: next.pair)
     revision = UUID()
     state = next
+    publishWidgets()
   }
   @discardableResult func update(_ change: (inout Ledger) -> Void) -> Bool {
     var next = state
@@ -138,6 +151,7 @@ extension Date {
     }
   }
   func refresh() {
+    if ready && widgetDay != Date().ledgerDay { publishWidgets() }
     guard ready, !locked, modal == nil else { return }
     if db.schedules.contains(where: { !$0.paused && $0.next <= Date().ledgerDay }) {
       update { _ in }
@@ -184,6 +198,8 @@ struct Root: View {
   @StateObject private var s = Store()
   @Environment(\.scenePhase) var phase
   @State private var awaySince: ContinuousClock.Instant?
+  @State private var shortcut: WidgetDestination?
+  @State private var openedFromWidget = false
   @AppStorage("appearance") var appearance = "System"
   var body: some View {
     ZStack {
@@ -193,7 +209,21 @@ struct Root: View {
             NavigationStack {
               Group {
                 switch page {
-                case .home: Home()
+                case .home:
+                  Home().navigationDestination(item: $s.overviewDetail) { detail in
+                    if detail == .renewals {
+                      Subscriptions()
+                    } else {
+                      List {
+                        if s.payments.isEmpty {
+                          ContentUnavailableView("No pending payments", systemImage: "tray",
+                            description: Text("Share a UPI screenshot with Artha to review it here."))
+                        } else {
+                          PaymentInbox()
+                        }
+                      }.navigationTitle("UPI Inbox")
+                    }
+                  }
                 case .transactions: Activity()
                 case .budgets: Budgets()
                 case .insights: Insights()
@@ -210,6 +240,7 @@ struct Root: View {
                   ) {
                     s.masked.toggle()
                     if s.testID == nil { UserDefaults.standard.set(s.masked, forKey: "masked") }
+                    s.publishWidgets()
                   }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -221,11 +252,13 @@ struct Root: View {
             }.tabItem { Label(page.rawValue, systemImage: page.icon) }.tag(page)
           }
         }
-        .sheet(item: $s.modal, onDismiss: { s.refresh() }) { m in
+        .sheet(item: $s.modal, onDismiss: { s.refresh(); openShortcut() }) { m in
           Group {
             switch m.kind {
             case .entry(let row, let schedule, let plan):
               EntryForm(s: s, row: row, schedule: schedule, plan: plan)
+            case .quickExpense(let voice):
+              EntryForm(s: s, row: nil, schedule: nil, plan: false, quick: true, voiceEntry: voice)
             case .newSubscription:
               EntryForm(s: s, row: nil, schedule: nil, plan: true, subscription: true)
             case .payment(let draft):
@@ -266,9 +299,24 @@ struct Root: View {
         s.masked = UserDefaults.standard.bool(forKey: "masked")
         s.locked = Lock.enabled
       }
-      s.open(s.testID == nil && UserDefaults.standard.bool(forKey: "demo"))
+      s.open(s.testID == nil && UserDefaults.standard.bool(forKey: "demo"), offerPayments: false)
+    }
+    .onOpenURL { url in
+      guard let destination = WidgetDestination(url: url) else { return }
+      shortcut = destination
+      openedFromWidget = true
+      openShortcut()
+    }
+    .task(id: phase == .active && awaySince == nil && s.ready && !s.locked) {
+      guard phase == .active, awaySince == nil, s.ready, !s.locked else { return }
+      openShortcut()
+      // Give a launch URL priority over automatically presenting a shared payment.
+      try? await Task.sleep(for: .milliseconds(350))
+      guard !Task.isCancelled, !openedFromWidget else { return }
+      s.checkPayments()
     }
     .onChange(of: phase) { _, new in
+      if new == .background { openedFromWidget = false }
       if new == .background && Lock.enabled && !s.locked && awaySince == nil {
         awaySince = .now
       }
@@ -277,7 +325,6 @@ struct Root: View {
           s.locked = true
         }
         awaySince = nil
-        s.checkPayments()
         s.refresh()
       }
     }
@@ -286,6 +333,29 @@ struct Root: View {
         try? await Task.sleep(for: .seconds(30))
         if phase == .active { s.refresh() }
       }
+    }
+  }
+  private func openShortcut() {
+    // Keep an unfinished form intact. Resume the requested action after dismissal/unlock.
+    guard let shortcut, phase == .active, awaySince == nil, s.ready, !s.locked,
+      s.modal == nil else { return }
+    self.shortcut = nil
+    openedFromWidget = true
+    s.checkPayments(offer: false)
+    switch shortcut {
+    case .expense, .voice:
+      s.show(.quickExpense(voice: shortcut == .voice))
+    case .overview, .inbox, .renewals:
+      if shortcut == .overview { s.month = Date() }
+      s.page = .home
+      s.overviewDetail = shortcut == .overview ? nil : shortcut
+    case .spending:
+      s.month = Date()
+      s.activity(Filters(type: Kind.expense.rawValue))
+    case .budget:
+      s.month = Date()
+      s.annual = false
+      s.page = .budgets
     }
   }
   var errorBinding: Binding<Bool> {

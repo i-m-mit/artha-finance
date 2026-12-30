@@ -86,7 +86,6 @@ struct Unlock: View {
   @State var blocked = false
   func unlock() {
     s.locked = false
-    s.checkPayments()
     s.refresh()
   }
   var body: some View {
@@ -174,12 +173,13 @@ struct Privacy: View {
               return
             }
           }
+          s.publishWidgets()
           dismiss()
         }
         if enabled { Button("Lock now") { s.locked = true } }
       }
       Text(
-        "Locks on launch or after one minute away. Lock now skips the wait. Keep a private backup and remember your PIN. The screen lock does not encrypt exports."
+        "Locks on launch or after one minute away. Lock now skips the wait. Enabling the lock hides financial details on widgets. Keep a private backup and remember your PIN. The screen lock does not encrypt exports."
       )
     }.navigationTitle("Privacy")
   }

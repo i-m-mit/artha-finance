@@ -146,6 +146,7 @@ struct EntryForm: View {
   let schedule: Schedule?
   let plan: Bool
   let subscriptionMode: Bool
+  let voiceEntry: Bool
   let payment: UPIDraft?
   @State var trackSubscription = false
   @State var trial: Bool
@@ -162,19 +163,20 @@ struct EntryForm: View {
   @State var zoom = false
   @StateObject private var voice = Voice()
   init(s: Store, row: Entry?, schedule: Schedule?, plan: Bool, subscription: Bool = false,
-    payment: UPIDraft? = nil) {
+    payment: UPIDraft? = nil, quick: Bool = false, voiceEntry: Bool = false) {
     self.s = s
     self.row = row
     self.schedule = schedule
     self.plan = plan
     self.payment = payment
+    self.voiceEntry = voiceEntry
     subscriptionMode = subscription || schedule?.subscription != nil
     _trial = State(initialValue: schedule?.subscription?.trial ?? false)
-    let f = s.page == .transactions && payment == nil ? s.filter : Filters()
+    let f = s.page == .transactions && payment == nil && !quick ? s.filter : Filters()
     let type =
       Kind(rawValue: f.type) ?? (s.db.choices(.income).contains(f.cat) ? .income : .expense)
     let choices = s.db.choices(type)
-    let day = plan || s.key == Date().key ? Date().ledgerDay : s.key + "-01"
+    let day = quick || plan || s.key == Date().key ? Date().ledgerDay : s.key + "-01"
     var r =
       schedule?.entry ?? row
       ?? Entry(
@@ -306,12 +308,16 @@ struct EntryForm: View {
             item.type == .income
               ? Palette.income : item.type == .expense ? Palette.expense : Palette.accent)
         HStack {
-          Button(voice.active ? "Stop" : "Voice", systemImage: voice.active ? "stop.circle" : "mic")
+          Button(voice.active ? "Stop" : voiceEntry ? "Start voice entry" : "Voice",
+            systemImage: voice.active ? "stop.circle" : "mic")
           {
             if voice.active { voice.stop() } else { Task { await voice.start(s.db.currency) } }
           }
-          Spacer()
-          Button("Parse description") { parse() }.disabled(voice.active || item.name.isEmpty)
+          .fontWeight(voiceEntry ? .bold : .regular)
+          if !voiceEntry || !item.name.isEmpty {
+            Spacer()
+            Button("Parse description") { parse() }.disabled(voice.active || item.name.isEmpty)
+          }
         }.buttonStyle(.borderless)
         if voice.active { Text(voice.phrase.isEmpty ? "Listening…" : voice.phrase) }
         if !voice.issue.isEmpty { Text(voice.issue).font(.caption) }

@@ -45,6 +45,7 @@ private struct SharePayment: View {
             Button("Send to Artha") {
               do {
                 try UPIInbox.enqueue(draft)
+                if let count = try? UPIInbox.count() { WidgetCache.inbox.publish(count) }
                 finish(true)
               } catch { issue = error.localizedDescription }
             }

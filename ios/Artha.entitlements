@@ -6,6 +6,8 @@
   <array>
     <string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER).Share</string>
+    <string>$(AppIdentifierPrefix)$(ARTHA_BUNDLE_ID).Widgets</string>
+    <string>$(AppIdentifierPrefix)$(ARTHA_BUNDLE_ID).WidgetCount</string>
   </array>
 </dict>
 </plist>

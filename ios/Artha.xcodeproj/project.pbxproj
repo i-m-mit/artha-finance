@@ -7,29 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C00000000000000000000010 = {isa = PBXBuildFile; fileRef = C00000000000000000000006; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C00000000000000000000010 /* ArthaShare.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = C00000000000000000000006 /* ArthaShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D00000000000000000000010 /* ArthaWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = D00000000000000000000006 /* ArthaWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
-/* Begin PBXCopyFilesBuildPhase section */
-		C00000000000000000000011 = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (C00000000000000000000010, );
-			name = "Embed App Extensions";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
-
 /* Begin PBXContainerItemProxy section */
-		C0000000000000000000000B = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A00000000000000000000001;
-			proxyType = 1;
-			remoteGlobalIDString = C00000000000000000000005;
-			remoteInfo = ArthaShare;
-		};
 		B0000000000000000000000B /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A00000000000000000000001 /* Project object */;
@@ -37,17 +19,45 @@
 			remoteGlobalIDString = A00000000000000000000005;
 			remoteInfo = Artha;
 		};
+		C0000000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C00000000000000000000005;
+			remoteInfo = ArthaShare;
+		};
+		D0000000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D00000000000000000000005;
+			remoteInfo = ArthaWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		C00000000000000000000011 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C00000000000000000000010 /* ArthaShare.appex in Embed App Extensions */,
+				D00000000000000000000010 /* ArthaWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
-		C00000000000000000000006 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ArthaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000006 /* Artha.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Artha.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00000000000000000000006 /* ArthaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ArthaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C00000000000000000000006 /* ArthaShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ArthaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D00000000000000000000006 /* ArthaWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ArthaWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		C00000000000000000000003 = {isa = PBXFileSystemSynchronizedRootGroup; path = ArthaShare; sourceTree = "<group>"; };
-		C00000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 		A00000000000000000000003 /* Artha */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Artha;
@@ -56,6 +66,26 @@
 		B00000000000000000000003 /* ArthaUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ArthaUITests;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000003 /* ArthaShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ArthaShare;
+			sourceTree = "<group>";
+		};
+		C00000000000000000000004 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000003 /* ArthaWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ArthaWidgets;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000004 /* WidgetShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WidgetShared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -84,7 +114,9 @@
 				B00000000000000000000003 /* ArthaUITests */,
 				A00000000000000000000003 /* Artha */,
 				C00000000000000000000003 /* ArthaShare */,
+				D00000000000000000000003 /* ArthaWidgets */,
 				C00000000000000000000004 /* Shared */,
+				D00000000000000000000004 /* WidgetShared */,
 				A00000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -95,6 +127,7 @@
 				B00000000000000000000006 /* ArthaUITests.xctest */,
 				A00000000000000000000006 /* Artha.app */,
 				C00000000000000000000006 /* ArthaShare.appex */,
+				D00000000000000000000006 /* ArthaWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -102,18 +135,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		C00000000000000000000005 /* ArthaShare */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = C00000000000000000000009;
-			buildPhases = (C00000000000000000000007, );
-			buildRules = ();
-			dependencies = ();
-			fileSystemSynchronizedGroups = (C00000000000000000000003, C00000000000000000000004, );
-			name = ArthaShare;
-			productName = ArthaShare;
-			productReference = C00000000000000000000006;
-			productType = "com.apple.product-type.app-extension";
-		};
 		A00000000000000000000005 /* Artha */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A00000000000000000000009 /* Build configuration list for PBXNativeTarget "Artha" */;
@@ -126,11 +147,13 @@
 			buildRules = (
 			);
 			dependencies = (
-				C0000000000000000000000A /* ArthaShare */,
+				C0000000000000000000000A /* PBXTargetDependency */,
+				D0000000000000000000000A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A00000000000000000000003 /* Artha */,
 				C00000000000000000000004 /* Shared */,
+				D00000000000000000000004 /* WidgetShared */,
 			);
 			name = Artha;
 			productName = Artha;
@@ -158,6 +181,45 @@
 			productReference = B00000000000000000000006 /* ArthaUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		C00000000000000000000005 /* ArthaShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00000000000000000000009 /* Build configuration list for PBXNativeTarget "ArthaShare" */;
+			buildPhases = (
+				C00000000000000000000007 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				C00000000000000000000003 /* ArthaShare */,
+				C00000000000000000000004 /* Shared */,
+				D00000000000000000000004 /* WidgetShared */,
+			);
+			name = ArthaShare;
+			productName = ArthaShare;
+			productReference = C00000000000000000000006 /* ArthaShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		D00000000000000000000005 /* ArthaWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D00000000000000000000009 /* Build configuration list for PBXNativeTarget "ArthaWidgets" */;
+			buildPhases = (
+				D00000000000000000000007 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D00000000000000000000003 /* ArthaWidgets */,
+				D00000000000000000000004 /* WidgetShared */,
+			);
+			name = ArthaWidgets;
+			productName = ArthaWidgets;
+			productReference = D00000000000000000000006 /* ArthaWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -182,6 +244,7 @@
 			targets = (
 				A00000000000000000000005 /* Artha */,
 				C00000000000000000000005 /* ArthaShare */,
+				D00000000000000000000005 /* ArthaWidgets */,
 				B00000000000000000000005 /* ArthaUITests */,
 			);
 		};
@@ -205,7 +268,6 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		C00000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A00000000000000000000007 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -220,62 +282,46 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C00000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D00000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		C0000000000000000000000A = {isa = PBXTargetDependency; target = C00000000000000000000005; targetProxy = C0000000000000000000000B; };
 		B0000000000000000000000A /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = A00000000000000000000005 /* Artha */;
 			targetProxy = B0000000000000000000000B /* PBXContainerItemProxy */;
 		};
+		C0000000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C00000000000000000000005 /* ArthaShare */;
+			targetProxy = C0000000000000000000000B /* PBXContainerItemProxy */;
+		};
+		D0000000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D00000000000000000000005 /* ArthaWidgets */;
+			targetProxy = D0000000000000000000000B /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		C0000000000000000000000C /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 88NQ4J6FGL;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Share.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.mitshah.artha.Share;
-				PRODUCT_NAME = ArthaShare;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Debug;
-		};
-		C0000000000000000000000D /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 88NQ4J6FGL;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = Share.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.mitshah.artha.Share;
-				PRODUCT_NAME = ArthaShare;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
-			};
-			name = Release;
-		};
 		A0000000000000000000000A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARTHA_BUNDLE_ID = com.mitshah.artha;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -316,6 +362,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARTHA_BUNDLE_ID = com.mitshah.artha;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
 				CLANG_WARN_COMMA = YES;
@@ -353,8 +400,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = Artha.entitlements;
 				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_ENTITLEMENTS = Artha.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 88NQ4J6FGL;
@@ -368,7 +415,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.mitshah.artha;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ARTHA_BUNDLE_ID)";
 				PRODUCT_NAME = Artha;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
@@ -380,8 +427,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = Artha.entitlements;
 				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_ENTITLEMENTS = Artha.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 88NQ4J6FGL;
@@ -395,7 +442,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.mitshah.artha;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ARTHA_BUNDLE_ID)";
 				PRODUCT_NAME = Artha;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
@@ -439,15 +486,93 @@
 			};
 			name = Release;
 		};
+		C0000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 88NQ4J6FGL;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Share.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ARTHA_BUNDLE_ID).Share";
+				PRODUCT_NAME = ArthaShare;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C0000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 88NQ4J6FGL;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Share.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ARTHA_BUNDLE_ID).Share";
+				PRODUCT_NAME = ArthaShare;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		D0000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Widgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 88NQ4J6FGL;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ARTHA_BUNDLE_ID).Widgets";
+				PRODUCT_NAME = ArthaWidgets;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		D0000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Widgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 88NQ4J6FGL;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Widgets.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(ARTHA_BUNDLE_ID).Widgets";
+				PRODUCT_NAME = ArthaWidgets;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		C00000000000000000000009 = {
-			isa = XCConfigurationList;
-			buildConfigurations = (C0000000000000000000000C, C0000000000000000000000D, );
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		A00000000000000000000008 /* Build configuration list for PBXProject "Artha" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -471,6 +596,24 @@
 			buildConfigurations = (
 				B0000000000000000000000C /* Debug */,
 				B0000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C00000000000000000000009 /* Build configuration list for PBXNativeTarget "ArthaShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C0000000000000000000000C /* Debug */,
+				C0000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D00000000000000000000009 /* Build configuration list for PBXNativeTarget "ArthaWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D0000000000000000000000C /* Debug */,
+				D0000000000000000000000D /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

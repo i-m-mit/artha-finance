@@ -76,6 +76,44 @@ streaming.schedules = [
     frequency: "Quarterly", anchor: 31, subscription: details)
 ]
 try streaming.validate()
+do {
+  var ledger = activity
+  ledger.budgets = ["Food & dining": 5000]
+  ledger.rows.append(Entry(name: "Bus", amount: 250, type: .expense, account: cash.id,
+    cat: "Transport", date: "2026-12-02"))
+  ledger.rows.append(Entry(name: "Bus", amount: 200, type: .expense, account: cash.id,
+    cat: "Transport", date: "2026-11-30"))
+  var trial = streaming.schedules[0]
+  trial.next = "2026-12-09"
+  var paused = trial
+  paused.id = "paused"
+  paused.paused = true
+  ledger.schedules = [paused, trial]
+  let today = dayDate("2026-12-02")!
+  let widget = ledger.widgetSnapshot(on: today, demo: true, hidden: false)
+  let totals = widget.totals!
+  precondition(widget.demo && widget.day == WidgetSnapshot.dayKey(today))
+  precondition(totals.balance == 13800 && totals.income == 500 && totals.expenses == 1500)
+  precondition(totals.spent == 1250 && totals.budget == 5000)
+  precondition(widget.week(on: today) == [0, 0, 0, 0, 200, 0, 1500])
+  precondition(widget.week(on: dayDate("2026-12-03")!) == [0, 0, 0, 200, 0, 1500, 0])
+  precondition(widget.week(on: dayDate("2026-12-09")!) == Array(repeating: 0, count: 7))
+  precondition(widget.upcoming(on: dayDate("2026-12-01")!).isEmpty)
+  precondition(widget.upcoming(on: today).count == 1 && totals.renewals[0].trial)
+  let hidden = ledger.widgetSnapshot(on: today, demo: false, hidden: true)
+  precondition(hidden.totals == nil && hidden.week(on: today).isEmpty && hidden.upcoming(on: today).isEmpty)
+  let encoded = try JSONEncoder().encode(widget)
+  let roundtrip = try JSONDecoder().decode(WidgetSnapshot.self, from: encoded)
+  precondition(roundtrip == widget)
+  for route in WidgetDestination.allCases {
+    precondition(WidgetDestination(url: route.url) == route)
+  }
+  for bad in ["https://widget/inbox", "artha-finance://widget/save",
+    "artha-finance://widget/expense?amount=500", "artha-finance://other/voice"] {
+    precondition(WidgetDestination(url: URL(string: bad)!) == nil)
+  }
+  print("Widget summary, privacy and shortcut checks passed")
+}
 precondition(streaming.annualSubscriptionCost == 5000)
 streaming.post(through: "2027-01-30")
 precondition(streaming.rows.count == saved.rows.count)
