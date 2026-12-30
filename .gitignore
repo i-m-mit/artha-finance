@@ -2,6 +2,9 @@
 .artha-data/
 .artha-vault/
 artha-*.json
+Artha *.json
+ledger.json
+demo.json
 .folio-data/
 .folio-vault/
 *.sqlite
@@ -42,7 +45,14 @@ coverage/
 *.log
 *.tmp
 
-# Local Xcode settings and builds
+# Local Xcode and Swift settings, builds and distribution artifacts
 xcuserdata/
+*.xcuserstate
 DerivedData/
 ios/build/
+.build/
+*.xcarchive/
+*.xcresult/
+*.ipa
+*.dSYM/
+*.dSYM.zip
