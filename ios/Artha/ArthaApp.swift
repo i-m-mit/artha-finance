@@ -22,13 +22,13 @@ enum Page: String, CaseIterable {
 }
 enum FormKind {
   case account(Account?)
-  case entry(Entry?, Schedule?, Bool)
+  case entry(Entry?, Schedule?, Bool, filters: Filters = Filters())
   case quickExpense(voice: Bool)
   case newSubscription
   case payment(UPIDraft)
   case budget(String, Bool)
   case label(Kind?, String)
-  case view(SavedView?)
+  case view(SavedView?, Filters)
   case bill(Bill?)
   case loan(Loan?)
 }
@@ -224,7 +224,7 @@ struct Root: View {
                       }.navigationTitle("UPI Inbox")
                     }
                   }
-                case .transactions: Activity()
+                case .transactions: Activity(filter: $s.filter)
                 case .budgets: Budgets()
                 case .insights: Insights()
                 case .more: More()
@@ -245,7 +245,7 @@ struct Root: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                   Button("Add transaction", systemImage: "plus.circle.fill") {
-                    s.show(.entry(nil, nil, false))
+                    s.show(.entry(nil, nil, false, filters: page == .transactions ? s.filter : Filters()))
                   }
                 }
               }
@@ -255,8 +255,8 @@ struct Root: View {
         .sheet(item: $s.modal, onDismiss: { s.refresh(); openShortcut() }) { m in
           Group {
             switch m.kind {
-            case .entry(let row, let schedule, let plan):
-              EntryForm(s: s, row: row, schedule: schedule, plan: plan)
+            case .entry(let row, let schedule, let plan, let filters):
+              EntryForm(s: s, row: row, schedule: schedule, plan: plan, filters: filters)
             case .quickExpense(let voice):
               EntryForm(s: s, row: nil, schedule: nil, plan: false, quick: true, voiceEntry: voice)
             case .newSubscription:

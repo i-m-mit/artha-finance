@@ -163,7 +163,7 @@ struct EntryForm: View {
   @State var zoom = false
   @StateObject private var voice = Voice()
   init(s: Store, row: Entry?, schedule: Schedule?, plan: Bool, subscription: Bool = false,
-    payment: UPIDraft? = nil, quick: Bool = false, voiceEntry: Bool = false) {
+    payment: UPIDraft? = nil, quick: Bool = false, voiceEntry: Bool = false, filters f: Filters = Filters()) {
     self.s = s
     self.row = row
     self.schedule = schedule
@@ -172,7 +172,6 @@ struct EntryForm: View {
     self.voiceEntry = voiceEntry
     subscriptionMode = subscription || schedule?.subscription != nil
     _trial = State(initialValue: schedule?.subscription?.trial ?? false)
-    let f = s.page == .transactions && payment == nil && !quick ? s.filter : Filters()
     let type =
       Kind(rawValue: f.type) ?? (s.db.choices(.income).contains(f.cat) ? .income : .expense)
     let choices = s.db.choices(type)

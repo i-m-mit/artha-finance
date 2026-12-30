@@ -2,6 +2,39 @@ import XCTest
 
 final class ArthaUITests: XCTestCase {
   @MainActor
+  func testCategorySwipeBack() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-testLedger", UUID().uuidString]
+    app.launch()
+    app.buttons["More"].tap()
+    app.buttons["Explore demo"].tap()
+    XCTAssertTrue(app.staticTexts["dashboardBalance"].waitForExistence(timeout: 5))
+
+    func checkReturn(to title: String, allDates: Bool) {
+      let category = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Housing'")).firstMatch
+      for _ in 0..<5 {
+        if category.exists && category.isHittable { break }
+        app.swipeUp()
+      }
+      category.tap()
+      let filter = allDates ? "Clear · All dates · Housing" : "Clear · Housing"
+      XCTAssertTrue(app.buttons[filter].waitForExistence(timeout: 5))
+      let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+      edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+      XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+      XCTAssertTrue(category.isHittable)
+    }
+
+    app.buttons["Insights"].tap()
+    checkReturn(to: "Insights", allDates: false)
+    app.buttons["More"].tap()
+    app.buttons["Categories"].tap()
+    checkReturn(to: "Categories", allDates: true)
+    app.buttons["Activity"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["entry-Market"].firstMatch.waitForExistence(timeout: 5))
+  }
+
+  @MainActor
   func testWidgetShortcuts() {
     let app = XCUIApplication()
     app.launchArguments = ["-testLedger", UUID().uuidString]

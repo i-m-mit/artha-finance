@@ -342,6 +342,7 @@ struct Loans: View {
 struct Labels: View {
   @EnvironmentObject var s: Store
   let tags: Bool
+  @State private var selection: String?
   var body: some View {
     List {
       if tags {
@@ -352,16 +353,21 @@ struct Labels: View {
         section(.income, s.db.choices(.income))
       }
     }.navigationTitle(tags ? "Tags" : "Categories")
+      .navigationDestination(item: $selection) { name in
+        ActivityDetail(filter: filters(for: name))
+      }
+  }
+  private func filters(for name: String) -> Filters {
+    tags ? Filters(tag: name) : Filters(cat: name, all: true)
   }
   func section(_ k: Kind?, _ names: [String]) -> some View {
     Section(k?.rawValue ?? "Hashtags") {
       ForEach(names, id: \.self) { name in
-        let f = tags ? Filters(tag: name) : Filters(cat: name, all: true)
-        let rows = s.db.results(f, s.key)
+        let rows = s.db.results(filters(for: name), s.key)
         HStack {
           if !tags { Badge.category(name).icon(34) }
           Button {
-            s.activity(f)
+            selection = name
           } label: {
             VStack(alignment: .leading) {
               Text((tags ? "#" : "") + name)
@@ -403,7 +409,7 @@ struct OtherForm: View {
       _choice = State(
         initialValue: cat.isEmpty ? s.db.choices(.expense).first { limits[$0] == nil } ?? "" : cat)
       _amount = State(initialValue: limits[cat].map(Money.input) ?? "")
-    case .view(let v): _name = State(initialValue: v?.name ?? "")
+    case .view(let v, _): _name = State(initialValue: v?.name ?? "")
     case .label(_, let old): _name = State(initialValue: old)
     case .loan(let l):
       _name = State(initialValue: l?.name ?? "")
@@ -446,7 +452,7 @@ struct OtherForm: View {
         Amount(text: $amount)
         Text("Applies to every calendar " + (annual ? "year." : "month."))
       }
-    case .view(let v):
+    case .view(let v, let filters):
       Editor(
         title: "Saved view", valid: !name.clean.isEmpty,
         save: {
@@ -454,7 +460,7 @@ struct OtherForm: View {
             $0.views.put(
               SavedView(
                 id: v?.id ?? UUID().uuidString, name: name.clean,
-                filters: optional ? s.filter : v?.filters ?? s.filter))
+                filters: optional ? filters : v?.filters ?? filters))
           }
         }, delete: v == nil ? nil : { s.update { $0.views.removeAll { $0.id == v?.id } } }
       ) {

@@ -13,47 +13,66 @@ struct Export: FileDocument {
     FileWrapper(regularFileWithContents: data)
   }
 }
+struct ActivityDetail: View {
+  @EnvironmentObject var s: Store
+  @State var filter: Filters
+
+  var body: some View {
+    Activity(filter: $filter)
+      .navigationTitle(Page.transactions.rawValue)
+      .scrollContentBackground(.hidden).background(Palette.canvas)
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Add transaction", systemImage: "plus.circle.fill") {
+            s.show(.entry(nil, nil, false, filters: filter))
+          }
+        }
+      }
+  }
+}
+
 struct Activity: View {
+  @Binding var filter: Filters
   @EnvironmentObject var s: Store
   @State var filters = false
   @State var export = false
   var body: some View {
     let db = s.db
-    let list = db.results(s.filter, s.key)
+    let list = db.results(filter, s.key)
     List {
-      if !s.filter.all { Section { MonthBar() } }
+      if !filter.all { Section { MonthBar() } }
       DisclosureGroup("Filters & saved views", isExpanded: $filters) {
-        Toggle("All dates", isOn: $s.filter.all)
-        Options(title: "Type", value: $s.filter.type, choices: [""] + Kind.allCases.map(\.rawValue))
+        Toggle("All dates", isOn: $filter.all)
+        Options(title: "Type", value: $filter.type, choices: [""] + Kind.allCases.map(\.rawValue))
         Options(
-          title: "Category", value: $s.filter.cat,
+          title: "Category", value: $filter.cat,
           choices: [""] + Kind.allCases.flatMap { db.choices($0) })
-        Picker("Account", selection: $s.filter.account) {
+        Picker("Account", selection: $filter.account) {
           Text("All").tag("")
           ForEach(db.accounts) { Text($0.name).tag($0.id) }
         }
-        Options(title: "Hashtag", value: $s.filter.tag, choices: [""] + db.allTags)
-        Button("Save view") { s.show(.view(nil)) }
+        Options(title: "Hashtag", value: $filter.tag, choices: [""] + db.allTags)
+        Button("Save view") { s.show(.view(nil, filter)) }
         ForEach(db.views) { v in
           HStack {
             Button(v.name) {
-              s.filter = v.filters
+              filter = v.filters
               filters = false
             }.buttonStyle(.borderless)
             Spacer()
-            Button("Edit view", systemImage: "pencil") { s.show(.view(v)) }.labelStyle(.iconOnly)
+            Button("Edit view", systemImage: "pencil") { s.show(.view(v, filter)) }.labelStyle(.iconOnly)
               .buttonStyle(.borderless)
           }
         }
       }
-      if s.filter != Filters() {
+      if filter != Filters() {
         Button(
           "Clear · "
             + [
-              s.filter.all ? "All dates" : "", s.filter.type, s.filter.cat,
-              db.name(s.filter.account), s.filter.tag, s.filter.q,
+              filter.all ? "All dates" : "", filter.type, filter.cat,
+              db.name(filter.account), filter.tag, filter.q,
             ].filter { !$0.isEmpty }.joined(separator: " · ")
-        ) { s.filter = Filters() }
+        ) { filter = Filters() }
       }
       HStack {
         Text("\(list.count) transactions").foregroundStyle(.secondary)
@@ -66,7 +85,7 @@ struct Activity: View {
         Section {
           HStack {
             if let date = dayDate(day.id) {
-              Text(date, format: s.filter.all
+              Text(date, format: filter.all
                 ? .dateTime.day().month(.wide).year() : .dateTime.day().month(.wide))
             } else {
               Text(day.id)
@@ -80,7 +99,7 @@ struct Activity: View {
         }
       }
     }.listSectionSpacing(12)
-      .searchable(text: $s.filter.q, prompt: "Search or #hashtag")
+      .searchable(text: $filter.q, prompt: "Search or #hashtag")
       .fileExporter(
         isPresented: $export, document: export ? Export(Data(db.csv(list).utf8)) : nil,
         contentType: .commaSeparatedText, defaultFilename: "Artha transactions"
@@ -297,8 +316,8 @@ struct Spending: View {
         Text(first.id + " was your largest category.").font(.caption).foregroundStyle(.secondary)
         ForEach(slices.indices, id: \.self) { i in
           let slice = slices[i]
-          Button {
-            s.activity(Filters(cat: slice.id))
+          NavigationLink {
+            ActivityDetail(filter: Filters(cat: slice.id))
           } label: {
             HStack {
               Badge.category(slice.id).icon(34)
