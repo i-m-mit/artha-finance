@@ -78,12 +78,26 @@ extension Date {
       show(.payment(draft))
     } catch { self.error = error.localizedDescription }
   }
+  func pasteSMS(_ messages: [String]) {
+    do {
+      guard messages.count == 1 else { throw UPIDraft.ScanError.invalidSMS }
+      let draft = try UPIDraft.parseSMS(messages[0])
+      if testID == nil {
+        try UPIInbox.enqueue(draft)
+        checkPayments(offer: false)
+      } else if !payments.contains(where: { $0.id == draft.id }) {
+        payments.append(draft)
+      }
+      offeredPayments.insert(draft.id)
+      show(.payment(payments.first { $0.id == draft.id } ?? draft))
+    } catch { self.error = error.localizedDescription }
+  }
   func clearPayment(_ draft: UPIDraft) {
     do {
-      try UPIInbox.remove(draft)
+      if testID == nil { try UPIInbox.remove(draft) }
       offeredPayments.remove(draft.id)
       payments.removeAll { $0.id == draft.id }
-      if let count = try? UPIInbox.count() { WidgetCache.inbox.publish(count) }
+      if testID == nil, let count = try? UPIInbox.count() { WidgetCache.inbox.publish(count) }
     } catch { self.error = error.localizedDescription }
   }
   var revision = UUID()
@@ -217,11 +231,11 @@ struct Root: View {
                       List {
                         if s.payments.isEmpty {
                           ContentUnavailableView("No pending payments", systemImage: "tray",
-                            description: Text("Share a UPI screenshot with Artha to review it here."))
+                            description: Text("Share a transaction SMS or UPI screenshot with Artha to review it here."))
                         } else {
                           PaymentInbox()
                         }
-                      }.navigationTitle("UPI Inbox")
+                      }.navigationTitle("Payment Inbox")
                     }
                   }
                 case .transactions: Activity(filter: $s.filter)

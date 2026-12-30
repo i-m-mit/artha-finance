@@ -119,19 +119,25 @@ struct PaymentInbox: View {
   @EnvironmentObject var s: Store
   var body: some View {
     if !s.payments.isEmpty {
-      Section("Shared UPI payments") {
+      Section("Shared payments") {
         if s.demo {
           Button("Switch to personal to review") { s.open(false) }.disabled(s.busy)
         } else {
           if s.db.currency != "INR" {
-            Text("UPI payments are in INR. Artha cannot convert them to \(s.db.currency).")
+            Text("Shared payments are in INR. Artha cannot convert them to \(s.db.currency).")
           }
           ForEach(s.payments) { payment in
             Button {
               s.show(.payment(payment))
             } label: {
-              LabeledContent(payment.payee.isEmpty ? "Review payment" : payment.payee,
-                value: s.db.currency == "INR" ? Money.parse(payment.amount).map(s.money) ?? "Check amount" : "INR")
+              LabeledContent {
+                Text(s.db.currency == "INR" ? Money.parse(payment.amount).map(s.money) ?? "Check amount" : "INR")
+              } label: {
+                VStack(alignment: .leading) {
+                  if !payment.payee.isEmpty { Text(payment.payee) }
+                  Text(payment.title).font(.caption).foregroundStyle(.secondary)
+                }
+              }
             }
           }
         }
@@ -172,7 +178,7 @@ struct EntryForm: View {
     self.voiceEntry = voiceEntry
     subscriptionMode = subscription || schedule?.subscription != nil
     _trial = State(initialValue: schedule?.subscription?.trial ?? false)
-    let type =
+    let type: Kind = payment?.sms == .credit ? .income :
       Kind(rawValue: f.type) ?? (s.db.choices(.income).contains(f.cat) ? .income : .expense)
     let choices = s.db.choices(type)
     let day = quick || plan || s.key == Date().key ? Date().ledgerDay : s.key + "-01"
@@ -188,10 +194,11 @@ struct EntryForm: View {
       r.name = payment.payee
       r.amount = s.db.currency == "INR" ? Money.parse(payment.amount) ?? 0 : 0
       r.date = payment.day.isEmpty ? Date().ledgerDay : payment.day
-      let previous = s.db.rows.last { $0.type == .expense && !$0.name.isEmpty &&
+      let previous = s.db.rows.last { $0.type == type && !$0.name.isEmpty &&
         $0.name.localizedCaseInsensitiveCompare(payment.payee) == .orderedSame }
       r.account = previous?.account ?? r.account
-      r.cat = previous?.cat ?? (choices.contains("Other") ? "Other" : choices[0])
+      let fallback = type == .income ? "Other income" : "Other"
+      r.cat = previous?.cat ?? (choices.contains(fallback) ? fallback : choices[0])
     }
     _item = State(initialValue: r)
     _amount = State(initialValue: r.amount > 0 ? Money.input(r.amount) : "")
@@ -268,7 +275,7 @@ struct EntryForm: View {
   }
   var body: some View {
     Editor(
-      title: payment != nil ? "Review UPI expense" : isSubscription ? "Subscription" : plan ? "Schedule" : row == nil ? "New transaction" : "Edit transaction", valid: valid,
+      title: payment.map { "Review " + $0.title } ?? (isSubscription ? "Subscription" : plan ? "Schedule" : row == nil ? "New transaction" : "Edit transaction"), valid: valid,
       save: save, delete: payment != nil || row != nil || (schedule != nil && !subscriptionMode) ? remove : nil,
       deleteTitle: payment == nil ? "Delete" : "Discard draft"
     ) {
@@ -277,20 +284,21 @@ struct EntryForm: View {
           if s.db.currency != "INR" {
             Text("This payment is in INR and cannot be added to a \(s.db.currency) ledger. Cancel to keep the draft or discard it below.")
           } else if alreadySaved {
-            Label("Already recorded. Discard this draft to keep the original expense.", systemImage: "checkmark.circle")
+            Label("Already recorded. Discard this draft to keep the original transaction.", systemImage: "checkmark.circle")
           } else {
             Text("Check the payment details, account and category before saving.")
             if payment.amount.isEmpty { Text("Amount unclear. Enter it from the screenshot.").foregroundStyle(Palette.amber) }
             if payment.day.isEmpty { Text("Date not found. Using today.").foregroundStyle(Palette.amber) }
             if date.ledgerDay > Date().ledgerDay { Text("Choose a date no later than today.") }
-            if s.db.rows.contains(where: { $0.type == .expense && $0.date == date.ledgerDay &&
+            if s.db.rows.contains(where: { $0.type == item.type && $0.date == date.ledgerDay &&
               $0.amount == Money.parse(amount) }) {
-              Text("Possible duplicate: an expense with this amount already exists on this date.")
+              Text("Possible duplicate: a transaction with this amount already exists on this date.")
                 .foregroundStyle(Palette.amber)
             }
           }
         }
-      } else if !subscriptionMode {
+      }
+      if !subscriptionMode && (payment == nil || payment?.sms != nil) {
         Picker("Type", selection: $item.type) {
           ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.segmented)

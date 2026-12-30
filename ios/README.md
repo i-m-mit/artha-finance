@@ -27,12 +27,23 @@ Open Artha once after installing. On the Home Screen, touch and hold an empty ar
 
 - **Monthly balance** opens Overview for the current month. Tap **+** for a new expense.
 - **Spent today** compares seven days of expenses. Tap to see this month's expenses in Activity.
-- **Quick entry** opens a new expense or the **UPI Inbox**. Its badge counts screenshots awaiting review, not payments made.
+- **Quick entry** opens a new expense or the **Payment Inbox**. Its badge counts drafts awaiting review, not payments made.
 - **Budget & renewals** compares spending in budgeted categories with monthly limits. Tap the ring for Budgets or the next seven days of renewals and trials for Subscriptions.
 
-For Lock Screen shortcuts, touch and hold the Lock Screen, choose **Customize → Lock Screen**, then add **Add expense**, **UPI Inbox** or **Voice entry** below the clock. They show no financial amounts. Voice entry waits for you to tap **Start voice entry** in Artha. Shortcuts respect app lock and wait for an open editor to close. Nothing is saved just by tapping a widget.
+For Lock Screen shortcuts, touch and hold the Lock Screen, choose **Customize → Lock Screen**, then add **Add expense**, **Payment Inbox** or **Voice entry** below the clock. They show no financial amounts. Voice entry waits for you to tap **Start voice entry** in Artha. Shortcuts respect app lock and wait for an open editor to close. Nothing is saved just by tapping a widget.
 
 The widget extension can read a device-only summary and a separate pending count, not your ledger, screenshots, drafts, PIN or pairing keys. **Hide amounts** or enabling **App lock** removes financial details from the summary. The pending count remains visible. Artha requests a refresh after changes; iOS controls when the display updates. Open Artha to post scheduled transactions, sync or refresh a new month.
+
+## Import a transaction SMS
+
+Use one completed INR bank or card alert at a time. Never share an OTP or PIN.
+
+- In Messages, touch and hold the alert, choose **Copy**, then open your personal ledger in Artha and tap **More → Transaction SMS → Paste**.
+- If the source app offers **Share** for text, choose **Artha → Send to Artha**, then open Artha.
+
+Review the amount, date, description, account and category. Debits start as expenses and credits as income. For movements between your own accounts, choose **Transfer** and record only one side. Fill in missing details, then tap **Save**. If Artha can't identify a single INR transaction, add it manually.
+
+Artha only processes text you share or paste, on your iPhone. It doesn't read your inbox or store the SMS body. **Cancel** keeps the proposed fields in the device-only Payment Inbox for later review on Overview or More. **Discard draft** removes them. A matching UPI reference can identify the same debit across SMS and screenshots. Always check for duplicates before saving.
 
 ## Share a UPI screenshot
 

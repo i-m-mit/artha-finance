@@ -26,6 +26,38 @@ for text in ["Payment pending", "Failed", "Received from Amit", "Refunded", "Pay
 precondition((try? UPIDraft.parse("Balance ₹12,000")) == nil)
 print("UPI screenshot parsing checks passed")
 
+let debitSMS = "INR 1,250.50 debited from A/c XX9876 on 28-12-26 to Fresh Market via UPI Ref No. 123456789012. Avl Bal INR 85,000."
+let debit = try UPIDraft.parseSMS(debitSMS)
+precondition(debit.sms == .debit && debit.payee == "Fresh Market" && debit.day == "2026-12-28")
+precondition(debit.amount == "1250.5" && debit.id == upi.id)
+let encoded = try JSONEncoder().encode(debit)
+let stored = String(decoding: encoded, as: UTF8.self)
+precondition(!stored.contains("XX9876") && !stored.contains("123456789012") && !stored.contains("85,000"))
+let oldDraft = try JSONDecoder().decode(UPIDraft.self, from: JSONEncoder().encode(upi))
+precondition(oldDraft.sms == nil && oldDraft.id == upi.id)
+let credit = try UPIDraft.parseSMS("A/c XX1234 credited with Rs.1,23,456.78 from Example Corp on 29Dec26. Available balance Rs. 2,00,000")
+precondition(credit.sms == .credit && credit.amount == "123456.78" && credit.payee == "Example Corp")
+precondition(credit.day == "2026-12-29")
+let card = try UPIDraft.parseSMS("Rs. 750 spent on Credit Card XX4321 at Tea Shop on 30-Dec-2026. Avl limit Rs. 3000")
+precondition(card.sms == .debit && card.amount == "750" && card.day == "2026-12-30" && card.payee == "Tea Shop")
+let vpa = try UPIDraft.parseSMS("Sent ₹50 to person@bank on 28/12/26. UPI Ref 987654321098")
+precondition(vpa.payee.isEmpty && vpa.day == "2026-12-28")
+let repeatSMS = try UPIDraft.parseSMS("Sent ₹50 to person@bank\non 28/12/26. UPI Ref 987654321098")
+precondition(repeatSMS.id == vpa.id)
+let twoSides = try UPIDraft.parseSMS("Bank Acct XX9876 debited for Rs 50 on 28-Dec-26; Tea Shop credited. UPI:987654321098")
+precondition(twoSides.sms == .debit && twoSides.payee == "Tea Shop" && twoSides.id == vpa.id)
+let purchase = try UPIDraft.parseSMS("Your card ending 1234 was used for INR 850 at Balaji Stores. Avl limit: INR 5000")
+precondition(purchase.sms == .debit && purchase.payee == "Balaji Stores")
+for message in [
+  "OTP 654321 for INR 500 spent at Store", "Rs 400 debited failed", "INR 500 will be debited tomorrow",
+  "Your balance is INR 250", "Not debited Rs. 500", "Debited USD 10. Avl Bal INR 3500",
+  "INR 40 debited, INR 90 credited", "Payment request received for ₹500", "Rs.0 paid", "Rs 10.123 spent",
+  "INR 123,45,678 debited", "Your payment of INR 500 was not processed"
+] {
+  precondition((try? UPIDraft.parseSMS(message)) == nil, message)
+}
+print("Transaction SMS parsing checks passed")
+
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 defer { try? FileManager.default.removeItem(at: folder) }
 let file = LedgerFile(url: folder.appendingPathComponent("ledger.json"))

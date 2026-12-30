@@ -6,6 +6,21 @@ struct More: View {
     List {
       PaymentInbox()
       Section {
+        if !s.demo {
+          HStack {
+            Label {
+              VStack(alignment: .leading) {
+                Text("Transaction SMS")
+                Text("Copy an INR debit or credit alert").font(.caption).foregroundStyle(.secondary)
+              }
+            } icon: {
+              Badge("message", Palette.income).icon(34)
+            }
+            Spacer()
+            PasteButton(payloadType: String.self, onPaste: s.pasteSMS)
+              .accessibilityIdentifier("pasteSMS")
+          }
+        }
         NavigationLink {
           Accounts()
         } label: {

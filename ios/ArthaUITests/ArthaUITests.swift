@@ -2,6 +2,38 @@ import XCTest
 
 final class ArthaUITests: XCTestCase {
   @MainActor
+  private func exploreDemo(in app: XCUIApplication) {
+    let demo = app.buttons["Explore demo"]
+    if !demo.waitForExistence(timeout: 1) || !demo.isHittable { app.swipeUp() }
+    demo.tap()
+  }
+
+  #if targetEnvironment(simulator)
+  @MainActor
+  func testPasteTransactionSMS() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-testLedger", UUID().uuidString]
+    app.launch()
+    UIPasteboard.general.setItems(
+      [["public.utf8-plain-text": "INR 250.50 credited to A/c XX4321 from Example Corp. Avl Bal INR 8900"]],
+      options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+    app.buttons["More"].tap()
+    let paste = app.buttons["pasteSMS"]
+    XCTAssertTrue(paste.waitForExistence(timeout: 5))
+    paste.tap()
+    XCTAssertTrue(app.navigationBars["Review SMS credit"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Income"].isSelected)
+    XCTAssertEqual(app.textFields["Description"].value as? String, "Example Corp")
+    XCTAssertEqual(app.textFields["Amount (₹)"].value as? String, "250.50")
+    app.buttons["Cancel"].tap()
+    app.buttons.matching(NSPredicate(format: "label CONTAINS 'Example Corp'")).firstMatch.tap()
+    app.buttons["Save"].tap()
+    app.buttons["Activity"].tap()
+    XCTAssertTrue(app.descendants(matching: .any)["entry-Example Corp"].firstMatch.waitForExistence(timeout: 5))
+  }
+  #endif
+
+  @MainActor
   private func swipeBack(in app: XCUIApplication) {
     let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
     let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
@@ -32,7 +64,7 @@ final class ArthaUITests: XCTestCase {
     app.launchArguments = ["-testLedger", UUID().uuidString]
     app.launch()
     app.buttons["More"].tap()
-    app.buttons["Explore demo"].tap()
+    exploreDemo(in: app)
     XCTAssertTrue(app.staticTexts["dashboardBalance"].waitForExistence(timeout: 5))
 
     func checkReturn(to title: String, allDates: Bool) {
@@ -82,7 +114,7 @@ final class ArthaUITests: XCTestCase {
     open("voice")
     XCTAssertTrue(app.buttons["Start voice entry"].waitForExistence(timeout: 5))
     open("inbox")
-    XCTAssertTrue(app.navigationBars["UPI Inbox"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.navigationBars["Payment Inbox"].waitForExistence(timeout: 5))
     open("renewals")
     XCTAssertTrue(app.navigationBars["Subscriptions"].waitForExistence(timeout: 5))
     open("overview")
@@ -186,7 +218,7 @@ final class ArthaUITests: XCTestCase {
     app.launchArguments = ["-testLedger", UUID().uuidString]
     app.launch()
     app.buttons["More"].tap()
-    app.buttons["Explore demo"].tap()
+    exploreDemo(in: app)
     XCTAssertTrue(app.staticTexts["dashboardBalance"].waitForExistence(timeout: 5))
     for tab in ["Overview", "Activity", "Budgets", "Insights", "More"] {
       app.buttons[tab].firstMatch.tap()
@@ -291,7 +323,7 @@ final class ArthaUITests: XCTestCase {
     tap("Insights")
     XCTAssertTrue(app.staticTexts["Net cash flow"].waitForExistence(timeout: 5))
     tap("More")
-    tap("Explore demo")
+    exploreDemo(in: app)
     XCTAssertTrue(app.navigationBars["Artha · Demo"].waitForExistence(timeout: 5))
     tap("More")
     tap("Switch to personal")

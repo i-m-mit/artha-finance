@@ -33,7 +33,7 @@ enum Face: String {
     case .quick: "Quick entry"
     case .plan: "Budget & renewals"
     case .expense: "Add expense"
-    case .inbox: "UPI Inbox"
+    case .inbox: "Payment Inbox"
     case .voice: "Voice entry"
     }
   }

@@ -6,10 +6,13 @@ final class ShareController: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
     let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
-    let image = items.flatMap { $0.attachments ?? [] }.first {
+    let providers = items.flatMap { $0.attachments ?? [] }
+    let image = providers.first {
       $0.hasItemConformingToTypeIdentifier(UTType.image.identifier)
     }
-    let host = UIHostingController(rootView: SharePayment(image: image) { [weak self] saved in
+    let text = providers.first { $0.canLoadObject(ofClass: NSString.self) }
+    let content = items.compactMap { $0.attributedContentText?.string }.first
+    let host = UIHostingController(rootView: SharePayment(image: image, text: text, content: content) { [weak self] saved in
       if saved {
         self?.extensionContext?.completeRequest(returningItems: nil)
       } else {
@@ -26,6 +29,8 @@ final class ShareController: UIViewController {
 
 private struct SharePayment: View {
   let image: NSItemProvider?
+  let text: NSItemProvider?
+  let content: String?
   let finish: (Bool) -> Void
   @State private var draft: UPIDraft?
   @State private var issue = ""
@@ -36,8 +41,9 @@ private struct SharePayment: View {
         if !issue.isEmpty {
           Text(issue)
         } else if let draft {
-          Section("UPI expense") {
-            LabeledContent("Paid to", value: draft.payee.isEmpty ? "Check in Artha" : draft.payee)
+          Section(draft.title) {
+            LabeledContent(draft.sms == .credit ? "Received from" : "Paid to",
+              value: draft.payee.isEmpty ? "Check in Artha" : draft.payee)
             LabeledContent("Amount", value: draft.amount.isEmpty ? "Check in Artha" : "₹" + draft.amount)
             LabeledContent("Date", value: draft.day.isEmpty ? "Check in Artha" : draft.day)
           }
@@ -50,7 +56,7 @@ private struct SharePayment: View {
               } catch { issue = error.localizedDescription }
             }
           } footer: {
-            Text("Open Artha to choose the account and category, then save the expense. The screenshot stays out of your ledger.")
+            Text("Open Artha to review the account and category, then save. The original message or screenshot isn’t stored.")
           }
         } else {
           ProgressView("Reading payment on this iPhone…")
@@ -62,7 +68,16 @@ private struct SharePayment: View {
       }
     }
     .task {
-      guard let image else { issue = "Share a UPI payment screenshot."; return }
+      guard let image else {
+        if let text {
+          text.loadObject(ofClass: NSString.self) { value, _ in
+            DispatchQueue.main.async { readSMS(value as? String ?? content) }
+          }
+        } else {
+          readSMS(content)
+        }
+        return
+      }
       image.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
         // NSItemProvider calls this completion on a background queue.
         do {
@@ -95,6 +110,11 @@ private struct SharePayment: View {
         }
       }
     }
+  }
+
+  private func readSMS(_ message: String?) {
+    do { draft = try UPIDraft.parseSMS(message ?? "") }
+    catch { issue = error.localizedDescription }
   }
 }
 

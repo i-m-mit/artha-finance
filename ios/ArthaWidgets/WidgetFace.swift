@@ -24,7 +24,7 @@ struct WidgetFace: View {
       .containerBackground(for: .widget) { Color.clear }
     case .inbox:
       VStack(alignment: .leading) {
-        Label("UPI Inbox", systemImage: "tray").font(.headline).widgetAccentable()
+        Label("Payment Inbox", systemImage: "tray").font(.headline).widgetAccentable()
         Text(entry.count.map { $0 == 0 ? "All caught up" : "\($0) to review" } ?? "Open to review")
           .font(.caption)
       }
@@ -41,7 +41,7 @@ struct WidgetFace: View {
         }
         Link(destination: WidgetDestination.inbox.url) {
           HStack(spacing: 4) {
-            Text("UPI Inbox")
+            Text("Payment Inbox")
             Text(badge).font(.caption2.bold()).padding(.horizontal, 5).padding(.vertical, 2)
               .background(accent.opacity(0.17), in: Capsule())
           }
