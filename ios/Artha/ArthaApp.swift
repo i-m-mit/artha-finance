@@ -23,6 +23,7 @@ enum Page: String, CaseIterable {
 enum FormKind {
   case account(Account?)
   case entry(Entry?, Schedule?, Bool)
+  case newSubscription
   case budget(String, Bool)
   case label(Kind?, String)
   case view(SavedView?)
@@ -203,6 +204,8 @@ struct Root: View {
             switch m.kind {
             case .entry(let row, let schedule, let plan):
               EntryForm(s: s, row: row, schedule: schedule, plan: plan)
+            case .newSubscription:
+              EntryForm(s: s, row: nil, schedule: nil, plan: true, subscription: true)
             case .account(let account): AccountForm(account: account)
             default: OtherForm(s: s, kind: m.kind)
             }

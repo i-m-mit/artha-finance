@@ -2,6 +2,37 @@ import XCTest
 
 final class ArthaUITests: XCTestCase {
   @MainActor
+  func testSubscriptionLifecycle() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-testLedger", UUID().uuidString]
+    app.launch()
+    func tap(_ title: String) {
+      let button = app.buttons[title].firstMatch
+      XCTAssertTrue(button.waitForExistence(timeout: 5), title)
+      button.tap()
+    }
+    tap("More")
+    tap("Subscriptions")
+    tap("Add subscription")
+    app.textFields["Description"].tap()
+    app.textFields["Description"].typeText("Stream")
+    app.textFields["Amount (₹)"].tap()
+    app.textFields["Amount (₹)"].typeText("150")
+    tap("Save")
+    XCTAssertTrue(app.staticTexts["Stream"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts[Decimal(1800).formatted(
+      .currency(code: "INR").locale(Locale(identifier: "en_IN")))].exists)
+    tap("Pause")
+    tap("Resume")
+    tap("Cancel")
+    tap("Cancel subscription")
+    XCTAssertTrue(app.staticTexts["Stream"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Pause"].exists)
+    tap("Activity")
+    XCTAssertTrue(app.descendants(matching: .any)["entry-Stream"].firstMatch.waitForExistence(timeout: 5))
+  }
+
+  @MainActor
   func testQuickSwitchKeepsActivityDraft() {
     let app = XCUIApplication()
     app.launchArguments = ["-testLedger", UUID().uuidString, "-locked", "YES"]

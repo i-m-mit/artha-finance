@@ -1,4 +1,4 @@
-const cacheName='artha-shell-6'
+const cacheName='artha-shell-7'
 const paths=['./','./index.html','./ledger.js','./planner.js','./app.js','./features.js','./device.js','./style.css','./icon.png','./manifest.webmanifest']
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(paths))))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith('artha-shell-')||k.startsWith('folio-shell-'))&&k!==cacheName).map(k=>caches.delete(k))))))

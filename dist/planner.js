@@ -1,6 +1,25 @@
 const Planner = (() => {
   const {categories,shift,period,sum,tagsFor,parseTags}=typeof module==='undefined'?Ledger:require('./ledger.js')
   const frequencies=['Once','Daily','Weekly','Every two weeks','Monthly','Quarterly','Yearly']
+  const cycles={Daily:365,Weekly:52,'Every two weeks':26,Monthly:12,Quarterly:4,Yearly:1}
+  function subscriptionData(previous,amount,frequency,trial,date){
+    const prices=[...(previous?.prices||[])]
+    const last=prices.at(-1)
+    if(last?.amount!==amount||last.frequency!==frequency)prices.push({date,amount,frequency})
+    return {trial,prices}
+  }
+  function subscriptions(db){
+    const all=db.schedules.filter(s=>s.subscription).sort((a,b)=>a.next.localeCompare(b.next))
+    const active=all.filter(s=>!s.paused&&!s.subscription.cancelledOn)
+    const annual=active.reduce((total,s)=>total+s.entry.amount*cycles[s.frequency],0)
+    return {active,annual,monthly:Math.round(annual/12),
+      paused:all.filter(s=>s.paused&&!s.subscription.cancelledOn),
+      cancelled:all.filter(s=>s.subscription.cancelledOn).sort((a,b)=>b.subscription.cancelledOn.localeCompare(a.subscription.cancelledOn))}
+  }
+  function cancelSubscription(s,date){
+    s.paused=true
+    s.subscription.cancelledOn=date
+  }
   function upgrade(db){
     db.categories??={Expense:[...categories.Expense],Income:[...categories.Income]}
     db.yearly??={}
@@ -39,7 +58,15 @@ const Planner = (() => {
           posted.add(id)
           count++
         }
-        s.next=nextDate(s.next,s.frequency,s.anchor)
+        const next=nextDate(s.next,s.frequency,s.anchor)
+        if(s.subscription){
+          s.subscription.trial=false
+          if(s.end&&next>s.end){
+            cancelSubscription(s,s.next)
+            break
+          }
+        }
+        s.next=next
       }
     }
     db.schedules=db.schedules.filter(s=>s.next&&(!s.end||s.next<=s.end))
@@ -85,6 +112,6 @@ const Planner = (() => {
     const name=match.input.replace(match[0],' ').replace(/\b(i|spent|paid|for|at|on|rupees?|rs|inr|dollars?)\b|[₹$]/gi,' ').replace(/\s+/g,' ').trim()
     return {name:name||'Expense',amount:match[0]}
   }
-  return {upgrade,frequencies,postDue,dayIn,nextDate,limits,entries,tags,changeTag,changeCategory,parseVoice}
+  return {upgrade,frequencies,subscriptionData,subscriptions,cancelSubscription,postDue,dayIn,nextDate,limits,entries,tags,changeTag,changeCategory,parseVoice}
 })()
 if(typeof module!=='undefined')module.exports=Planner

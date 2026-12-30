@@ -28,6 +28,7 @@ const paths={
   wallet:'M20 8V5a2 2 0 0 0-2-2L5 6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H4 M21 12h-5a2 2 0 0 0 0 4h5',
   settings:'M9 4l1-2h4l1 2 2 1 2-.2 2 3.5-1.4 2v3.4l1.4 2-2 3.5-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3.5 1.4-2v-3.4L3 8.3l2-3.5L7 5z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   calendar:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2z M7 3v4m10-4v4M3 10h18',
+  renew:'M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5 M4 14a8 8 0 0 0 14 4l3-3m0 5v-5h-5',
   chevron:'M6 9l6 6 6-6',plus:'M12 5v14M5 12h14',close:'M6 6l12 12M6 18L18 6',
   income:'M18 6L6 18M6 6v12h12',expenses:'M6 18L18 6M6 6h12v12',
   up:'M3 17l7-7 4 4 7-8m-7 0h7v7',down:'M3 7l7 7 4-4 7 8m-7 0h7v-7',
@@ -230,7 +231,9 @@ function render(){
   document.documentElement.classList.toggle("masked",hiddenAmounts)
   $('nav').innerHTML=[...pages,'More'].map(p=>btn(p,icon(p)+p,(page===p||p==='More'&&extras.includes(page))?'active':'')).join('')
   $('.tools').innerHTML=(mode==='demo'?btn('settings','Demo','demo'):'')+btn('mask',icon(hiddenAmounts?'hide':'eye',21),'round','',hiddenAmounts?'Show amounts':'Hide amounts')+btn('settings',icon('settings',21),'round','','Settings')+btn('settings',icon('user',19),'profile','','Profile and data')
-  main.innerHTML=`<div class="title"><div><h1>${page}</h1>${mode==="personal"?btn("sync",'<span id="dbStatus">'+esc(status)+'</span>',"dbBadge"):""}</div><div class="actions">${btn('month',icon('calendar')+dateLabel(month)+icon('chevron',15),'border')}${btn('transaction',icon('plus',20)+'Add transaction','primary')}</div></div>`+
+  const actions=page==='Subscriptions'?btn('subscription',icon('plus',20)+'Add subscription','primary'):
+    btn('month',icon('calendar')+dateLabel(month)+icon('chevron',15),'border')+btn('transaction',icon('plus',20)+'Add transaction','primary')
+  main.innerHTML=`<div class="title"><div><h1>${page}</h1>${mode==="personal"?btn("sync",'<span id="dbStatus">'+esc(status)+'</span>',"dbBadge"):""}</div><div class="actions">${actions}</div></div>`+
     (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Insights'?insights():more())
 }
 function modal(title,body,submit='',remove=''){
@@ -257,19 +260,24 @@ function bind(form,handler,remove){
   }
 }
 function error(message){$('form [role=alert]').textContent=message}
-function transaction(id,scheduled=false){
+function transaction(id,scheduled=false,subscription=false){
   const series=scheduled?db.schedules.find(s=>s.id===id):null
+  const subscriptionMode=subscription||!!series?.subscription
   const row=series?{...series.entry,date:series.next}:db.rows.find(r=>r.id===id)
   const r=row||{type:'Expense',date:month===monthKey(new Date())?today():month+'-01',account:filters.account||db.accounts[0].id,cat:filters.cat}
-  const form=modal(scheduled?(series?'Edit schedule':'Schedule transaction'):row?'Edit transaction':'Add transaction',`
-    <div class="segments">${['Expense','Income','Transfer'].map(t=>`<label><input type="radio" name="type" value="${t}" ${r.type===t?'checked':''}><span>${t}</span></label>`).join('')}</div>
+  const title=subscriptionMode?(series?'Edit subscription':'Add subscription'):scheduled?(series?'Edit schedule':'Schedule transaction'):row?'Edit transaction':'Add transaction'
+  const form=modal(title,`
+    ${subscriptionMode?'<input type="hidden" name="type" value="Expense">':`<div class="segments">${['Expense','Income','Transfer'].map(t=>`<label><input type="radio" name="type" value="${t}" ${r.type===t?'checked':''}><span>${t}</span></label>`).join('')}</div>`}
     <div class="nameVoice"><div id="entryBadge"></div>${field('Name','name',r.name||'','required maxlength="60" placeholder="e.g. Groceries"')}${btn('voice','Voice','border')}</div>
-    <div class="pair">${amountField('Amount',r.amount)}${field('Date','date',r.date,'required type="date" min="1900-01-01" max="9999-12-31"')}</div>
+    <div class="pair">${amountField('Amount',r.amount)}${dateField('Date','date',subscriptionMode&&!series?today():r.date)}</div>
     <div class="pair">${select('Account','account',accountOptions(),r.account)}<div id="target"></div></div>
-    ${!row||scheduled?'<div class="pair">'+select('Repeat','frequency',Planner.frequencies,series?.frequency||(scheduled?'Monthly':'Once'))+dateField('Ends (optional)','end',series?.end||'',true)+'</div>':''}
+    ${!row||scheduled?`<div class="pair">${select('Repeat','frequency',subscriptionMode?Planner.frequencies.slice(1):Planner.frequencies,series?.frequency||(scheduled?'Monthly':'Once'))}${dateField('Ends (optional)','end',series?.end||'',true)}</div>
+    <label class="check" id="trackPlan"><input type="checkbox" name="track">Track as subscription</label>
+    <div id="trialOptions"><label class="check"><input type="checkbox" name="trial" ${series?.subscription?.trial?'checked':''}>Free trial</label>
+    <p id="billingHint"></p></div>`:''}
     ${field('Hashtags (optional)','tags',row?tagText({tags:r.tags}):filters.tag?'#'+filters.tag:'','placeholder="#travel #work" aria-describedby="tagHelp"')}
     <p id="tagHelp">Separate tags with spaces or commas, or add #tags in the note.</p>
-    ${attachmentField(r)}${field('Note (optional)','note',r.note||'','maxlength="250"')}${mode==='demo'?'<p>Demo mode · Switch to personal in Settings for your own records.</p>':''}`,scheduled?'Save schedule':row?'Save changes':'Add transaction',row)
+    ${attachmentField(r)}${field('Note (optional)','note',r.note||'','maxlength="250"')}${mode==='demo'?'<p>Demo mode · Switch to personal in Settings for your own records.</p>':''}`,subscriptionMode?'Save subscription':scheduled?'Save schedule':row?'Save changes':'Add transaction',row&&!subscriptionMode)
   function target(){
     const t=form.elements.type.value
     const other=accountOptions().filter(([a])=>a!==form.elements.account.value)
@@ -281,12 +289,19 @@ function transaction(id,scheduled=false){
   const receipt=wireAttachment(form,r)
   const repeat=form.elements.frequency
   if(repeat){
-    const updateEnd=()=>{
+    const updatePlan=()=>{
       form.elements.end.disabled=repeat.value==='Once'
       form.elements.end.closest('label').style.visibility=repeat.value==='Once'?'hidden':'visible'
+      const {track,trial,date}=form.elements
+      track.disabled=subscriptionMode||repeat.value==='Once'||form.elements.type.value!=='Expense'
+      $('#trackPlan').style.display=track.disabled?'none':''
+      trial.disabled=!subscriptionMode&&(track.disabled||!track.checked)
+      $('#trialOptions').hidden=trial.disabled
+      date.parentElement.firstChild.textContent=trial.disabled?'Date':trial.checked?'First charge':'Next renewal'
+      $('#billingHint').textContent=trial.checked?'Choose a future first charge date. No expense posts during the trial.':'Artha records renewals as expenses. It does not make payments.'
     }
-    repeat.onchange=updateEnd
-    updateEnd()
+    form.addEventListener('change',updatePlan)
+    updatePlan()
   }
   target()
   updateBadge()
@@ -302,23 +317,31 @@ function transaction(id,scheduled=false){
     try{v.tags=parseTags(v.tags)}catch(err){return error(err.message)}
     if(receipt.busy)return error('Please wait for the photo to finish loading.')
     if(receipt.data)v.receipt=receipt.data
-    const {frequency,end,date}=v
+    const {frequency,end,date,track,trial}=v
+    delete v.track
+    delete v.trial
     delete v.frequency
     delete v.end
     if(scheduled||(!row&&(frequency!=='Once'||date>today()))){
       if(end&&end<date)return error('End date must be on or after the first date.')
       const schedule={id:id||uid(),next:date,frequency,anchor:series&&series.next===date?series.anchor:Number(date.slice(-2)),end:frequency==='Once'?'':end,entry:v,paused:series?.paused||false}
+      if(subscriptionMode||track){
+        if(trial&&date<=today())return error('Choose a future first charge date for the trial.')
+        schedule.subscription=Planner.subscriptionData(series?.subscription,v.amount,frequency,!!trial,today())
+      }
       if(series)Object.assign(series,schedule)
       else db.schedules.push(schedule)
       Planner.postDue(db,today())
-      page='Schedules';filters={};save('Schedule saved')
+      page=schedule.subscription?'Subscriptions':'Schedules'
+      filters=schedule.subscription?{status:schedule.subscription.cancelledOn?'cancelled':schedule.paused?'paused':'active'}:{}
+      save(schedule.subscription?'Subscription saved':'Schedule saved')
       return
     }
     const entry={...v,id:id||uid()}
     if(row)db.rows[db.rows.indexOf(row)]=entry
     else db.rows.push(entry)
     month=v.date.slice(0,7);filters={};save(row?'Transaction updated':'Transaction added')
-  },series?{message:'End this schedule? Posted transactions will be kept.',action:()=>db.schedules.splice(db.schedules.indexOf(series),1)}:row&&{message:'Delete this transaction and update balances?',action:()=>db.rows.splice(db.rows.indexOf(row),1)})
+  },subscriptionMode?null:series?{message:'End this schedule? Posted transactions will be kept.',action:()=>db.schedules.splice(db.schedules.indexOf(series),1)}:row&&{message:'Delete this transaction and update balances?',action:()=>db.rows.splice(db.rows.indexOf(row),1)})
 }
 function account(id){
   const a=db.accounts.find(a=>a.id===id)

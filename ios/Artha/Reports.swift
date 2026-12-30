@@ -121,7 +121,23 @@ struct Alerts: View {
         .listRowBackground(l.color.opacity(0.12))
       }
     }
-    ForEach(s.db.bills.filter { $0.date <= advance(Date().ledgerDay, "Weekly", 1) }) { b in
+    let horizon = advance(Date().ledgerDay, "Weekly", 1)
+    ForEach(s.db.activeSubscriptions.filter { $0.next <= horizon }) { plan in
+      NavigationLink {
+        Subscriptions()
+      } label: {
+        Label {
+          VStack(alignment: .leading) {
+            Text(plan.entry.name + " · " + s.money(plan.entry.amount))
+            Text((plan.subscription?.trial == true ? "Trial ends " : "Renews ") + plan.next)
+              .font(.caption).foregroundStyle(.secondary)
+          }
+        } icon: {
+          Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Palette.purple)
+        }
+      }
+    }
+    ForEach(s.db.bills.filter { $0.date <= horizon }) { b in
       Button {
         s.show(.bill(b))
       } label: {

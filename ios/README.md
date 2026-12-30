@@ -12,6 +12,7 @@ The first launch creates an empty personal ledger with a Cash account. **More �
 
 - **Overview** shows balances through the selected month and that month's income and expenses. Tap the month to jump to a date.
 - **More → Accounts** shows individual balances for the selected month. Tap an account for its history or its pencil to change its name, type or opening balance. Negative opening balances represent debt.
+- **More → Subscriptions** shows monthly and annual costs, trials, renewals and price history. To move an existing repeating expense, edit it in Schedules and turn on **Track as subscription**. [Subscription guide](../docs/guide.md#subscriptions).
 - **+** records income, expenses and transfers. Tap Voice and say “Coffee 120”, or type it and tap Parse description. Review before saving. Voice requires microphone permission and a supported on-device speech model. Keyboard dictation works as an alternative. Add hashtags in the field or notes, and attach one photo from Photos. Tap a transaction to edit or delete it.
 - **Activity** groups transactions by day, showing matching income minus expenses. Transfers do not affect the total. Search descriptions, notes, accounts, categories and hashtags. Expand Filters & saved views to combine filters, include all dates or save a view. CSV exports the matching transactions.
 - **Budgets** sets monthly and yearly category limits. Overview shows alerts from 80% usage.

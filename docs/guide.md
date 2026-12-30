@@ -37,6 +37,16 @@ Use **Settings → Export backup** regularly. Keep the JSON file private. **Rest
 - **Home Screen:** in Safari use Share → Add to Home Screen → Open as Web App → Add. Open Artha from the new icon before entering or restoring records. The installed app may have a different storage area from Safari. Use HTTPS with a trusted certificate for regular use. After the first successful HTTPS load, the service worker caches the app shell for offline use. For app updates, bump the cache name in [sw.js](../dist/sw.js) and close all open app windows.
 - **Transfer existing data:** export from the original Mac browser and URL. Send the JSON privately via AirDrop or Files. On iPhone, switch to personal, then use Settings → Restore backup. Restore replaces the selected ledger; it does not merge data.
 
+## Subscriptions
+
+Open **More → Subscriptions → Add subscription** on web or iPhone. Enter the price per billing cycle and the next renewal date. For a free trial, select **Free trial** and set the first paid date. Overview shows renewals and trial expiries up to seven days ahead. Artha records an expense on the first charge date and each renewal, catching up when reopened.
+
+Already scheduled the payment? Edit the recurring expense in **More → Schedules**, enable **Track as subscription** and save. This moves the same schedule, keeping its next date and past expenses. Do not add a second schedule.
+
+Monthly and annual estimates use current active rates, including the future price of trials. They do not forecast exact calendar charges. **Price history** tracks the initial rate and changes to the amount or billing cycle from the day you start tracking. Editing a rate does not change posted expenses.
+
+Pause to stop posting temporarily. Before resuming, edit the next date to skip missed payments or confirm catch-up. Cancelling stops future entries and keeps past expenses and price history. Plans with an end date move to **Cancelled** after the final charge. **Artha does not cancel services or payments with the provider.**
+
 ## Schedules, insights and other tools
 
 - **Add transaction → Repeat** or **More → Schedules**: one-off future dates, daily, weekly, fortnightly, monthly, quarterly and yearly. Past occurrences catch up immediately, including on resume; edit the next date first to skip missed periods. A short month uses its last day without changing the original day. The end date is inclusive. Deleting a schedule keeps posted transactions. No money is moved at your bank.

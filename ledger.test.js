@@ -64,6 +64,45 @@ test('inline tags combine with explicit tags without changing old records',()=>{
   assert.deepEqual(L.tagsFor({}),[])
 })
 const P=require('./dist/planner.js')
+test('subscriptions share the schedule cursor, preserve prices and stop without deleting charges',()=>{
+  const db=P.upgrade(L.blank())
+  const s={id:'video',next:'2028-01-31',anchor:31,frequency:'Monthly',paused:false,
+    entry:{amount:10000,type:'Expense',account:'cash',cat:'Entertainment'}}
+  db.schedules.push(s)
+  s.subscription=P.subscriptionData(null,10000,'Monthly',true,'2028-01-15')
+  assert.equal(P.postDue(db,'2028-01-30'),0)
+  assert.equal(P.postDue(db,'2028-01-31'),1)
+  assert.equal(s.subscription.trial,false)
+  assert.equal(s.next,'2028-02-29')
+  s.entry.amount=12500
+  s.subscription=P.subscriptionData(s.subscription,12500,'Monthly',false,'2028-02-05')
+  s.subscription=P.subscriptionData(s.subscription,12500,'Monthly',false,'2028-02-10')
+  assert.deepEqual(s.subscription.prices.map(p=>p.amount),[10000,12500])
+  assert.equal(P.postDue(db,'2028-02-29'),1)
+  assert.equal(P.postDue(db,'2028-02-29'),0)
+  assert.equal(s.next,'2028-03-31')
+  P.cancelSubscription(s,'2028-03-01')
+  assert.equal(P.postDue(db,'2029-01-01'),0)
+  assert.equal(P.subscriptions(db).cancelled.length,1)
+  assert.equal(P.subscriptions(db).annual,0)
+  assert.deepEqual(db.rows.map(r=>r.amount),[10000,12500])
+})
+test('subscription costs annualize active plans only and archive the final renewal',()=>{
+  const db=P.upgrade(L.blank())
+  for(const frequency of ['Monthly','Quarterly','Yearly']){
+    db.schedules.push({id:frequency,next:'2027-02-01',anchor:1,frequency,paused:false,
+      end:'2027-02-01',entry:{amount:12000},subscription:P.subscriptionData(null,12000,frequency,false,'2027-01-01')})
+  }
+  db.schedules.push({id:'other',paused:true,entry:{amount:90000}})
+  assert.equal(P.subscriptions(db).annual,204000)
+  assert.equal(P.subscriptions(db).monthly,17000)
+  db.schedules[0].paused=true
+  assert.equal(P.subscriptions(db).annual,60000)
+  assert.equal(P.postDue(db,'2027-03-01'),2)
+  assert.equal(P.subscriptions(db).cancelled.length,2)
+  assert.equal(P.subscriptions(db).paused.length,1)
+  assert.equal(P.postDue(db,'2028-01-01'),0)
+})
 test('monthly catch-up respects the original day, inclusive end, and edits',()=>{
   const db=P.upgrade(L.blank())
   db.schedules.push({id:'m',anchor:31,next:'2024-01-31',frequency:'Monthly',end:'2024-04-30',entry:{amount:400,type:'Expense',account:'cash',cat:'Food & dining'}})

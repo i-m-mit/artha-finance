@@ -51,6 +51,38 @@ do {
 } catch {}
 print("Ledger checks passed")
 
+var streaming = saved
+var details = Subscription(trial: true)
+details.record(1250, frequency: "Quarterly", on: "2027-01-01")
+streaming.schedules = [
+  Schedule(id: "stream", entry: saved.rows[2], next: "2027-01-31",
+    frequency: "Quarterly", anchor: 31, subscription: details)
+]
+try streaming.validate()
+precondition(streaming.annualSubscriptionCost == 5000)
+streaming.post(through: "2027-01-30")
+precondition(streaming.rows.count == saved.rows.count)
+streaming.post(through: "2027-01-31")
+precondition(streaming.schedules[0].next == "2027-04-30")
+precondition(streaming.schedules[0].subscription?.trial == false)
+streaming.schedules[0].paused = true
+precondition(streaming.annualSubscriptionCost == 0)
+streaming.post(through: "2027-04-30")
+precondition(streaming.rows.count == saved.rows.count + 1)
+streaming.schedules[0].paused = false
+streaming.schedules[0].entry.amount = 1350
+streaming.schedules[0].subscription?.record(1350, frequency: "Quarterly", on: "2027-04-01")
+streaming.schedules[0].subscription?.record(1350, frequency: "Quarterly", on: "2027-04-02")
+streaming.schedules[0].end = "2027-04-30"
+streaming.post(through: "2027-07-31")
+streaming.post(through: "2028-01-31")
+let archived = try Ledger.read(JSONEncoder().encode(streaming))
+precondition(archived.rows.suffix(2).map(\.amount) == [1250, 1350])
+precondition(archived.activeSubscriptions.isEmpty)
+precondition(archived.schedules[0].subscription?.cancelledOn == "2027-04-30")
+precondition(archived.schedules[0].subscription?.prices.count == 2)
+print("Subscription checks passed")
+
 var plan = saved
 plan.accounts[0].opening = -500
 plan.budgets["Food & dining"] = 2000

@@ -1,6 +1,6 @@
 let annual=false
 let hiddenAmounts=localStorage.getItem(storagePrefix+'.hide')==='yes'
-const extras=['Accounts','Schedules','Categories','Tags','Loans','Card bills']
+const extras=['Accounts','Schedules','Subscriptions','Categories','Tags','Loans','Card bills']
 const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 const dateField=(label,key,value,optional=false)=>field(label,key,value,'type="date" min="1900-01-01" max="9999-12-31" '+(optional?'':'required'))
 const item=(title,sub,actions)=>`<div class="line"><div><b>${title}</b><p>${sub}</p></div><div class="actions">${actions}</div></div>`
@@ -9,9 +9,9 @@ const empty=text=>`<p class="empty">${text}</p>`
 const add=(action,title,id='')=>btn(action,icon('plus')+title,'border',id)
 const panel=(title,actions,body)=>`<section class="panel"><div class="heading"><h2>${title}</h2>${actions}</div>${body}</section>`
 function more(){
-  const badges=[['wallet','accent'],['calendar','blue'],['Overview','purple'],['tag','pink'],['user','income'],['card','amber','orange']]
+  const badges=[['wallet','accent'],['calendar','blue'],['renew','purple'],['Overview','purple'],['tag','pink'],['user','income'],['card','amber','orange']]
   const tabs=extras.map((t,i)=>btn(t,badge(badges[i])+t,page===t?'active':'')).join('')
-  const content=[accounts,schedules,categoryList,tagList,loans,bills][extras.indexOf(page)]
+  const content=[accounts,schedules,subscriptions,categoryList,tagList,loans,bills][extras.indexOf(page)]
   return '<div class="tabs">'+tabs+'</div>'+content()
 }
 function budgetGauge(limits){
@@ -47,8 +47,11 @@ function budget(id){
 function alerts(){
   const limits=[...Planner.limits(db,month,false),...Planner.limits(db,month,true)].filter(l=>l.ratio>=.8)
   const due=db.bills.filter(b=>b.date<=new Date(Date.now()+7*86400000).toLocaleDateString('sv-SE'))
-  if(!limits.length&&!due.length)return ''
+  const horizon=Planner.nextDate(today(),'Weekly')
+  const renewals=Planner.subscriptions(db).active.filter(s=>s.next<=horizon)
+  if(!limits.length&&!due.length&&!renewals.length)return ''
   return '<div class="alerts">'+
+    renewals.map(s=>btn('Subscriptions',icon('renew')+esc(s.entry.name)+' · '+money(s.entry.amount)+' · '+(s.subscription.trial?'Trial ends ':'Renews ')+s.next,'notice')).join('')+
     (limits.length?btn('alerts',icon('Budgets')+limits.length+' budget alert'+(limits.length===1?'':'s')+' · '+esc(limits[0].cat)+' at '+Math.floor(limits[0].ratio*100)+'%','notice'):'')+
     (due.length?btn('Card bills',icon('card')+due.length+' card bill reminder'+(due.length===1?'':'s'),'notice'):'')+'</div>'
 }
@@ -56,9 +59,43 @@ function alertsModal(){
   modal('Budget alerts',[false,true].map(y=>Planner.limits(db,month,y).filter(l=>l.ratio>=.8).map(l=>item(esc(l.cat), (y?'Yearly':'Monthly')+' · '+money(l.amount)+' of '+money(l.limit),btn(y?'yearly':'monthly',Math.floor(l.ratio*100)+'% used','border'))).join('')).join(''))
 }
 function schedules(){
-  return panel('Upcoming transactions',add('schedule','Schedule'),[...db.schedules].sort((a,b)=>a.next.localeCompare(b.next)).map(s=>
+  return panel('Upcoming transactions',add('schedule','Schedule'),db.schedules.filter(s=>!s.subscription).sort((a,b)=>a.next.localeCompare(b.next)).map(s=>
     item(esc(s.entry.name)+' · '+money(s.entry.amount),esc(s.frequency)+' · '+(s.paused?'Paused':'Next')+' '+esc(s.next),
-      btn('pause',s.paused?'Resume':'Pause','link',s.id)+edit('schedule',s.id,s.entry.name))).join('')||empty('Schedule a payment, transfer or income. Due entries post when Artha opens.'))
+      btn('pause',s.paused?'Resume':'Pause','link',s.id)+edit('schedule',s.id,s.entry.name))).join('')||empty('Schedule a payment, transfer or income. Due entries post when Artha opens.'))+
+    '<p>Edit a repeating expense and select Track as subscription to move it to Subscriptions.</p>'
+}
+function subscriptions(){
+  const plans=Planner.subscriptions(db)
+  const status=filters.status||'active'
+  const tabs=['Active','Paused','Cancelled'].map(label=>{
+    const key=label.toLowerCase()
+    return btn('planStatus',label+' ('+plans[key].length+')',status===key?'active':'',key)
+  }).join('')
+  const costs=`<div class="planCosts">
+    <div>Monthly cost<strong>${money(plans.monthly,2)}</strong></div>
+    <div>Annual cost<strong>${money(plans.annual,2)}</strong></div>
+  </div><p>Estimated at active rates, including trials after they convert.</p>`
+  const list=plans[status].map(s=>{
+    const sub=s.subscription
+    const timing=sub.cancelledOn?'Stopped '+sub.cancelledOn:
+      (s.paused?'Paused · Next date ':sub.trial?'Trial ends ':'Renews ')+s.next
+    const history=[...sub.prices].reverse().map(p=>
+      `<p>${p.date} · ${money(p.amount)} · ${esc(p.frequency)}</p>`).join('')
+    const controls=sub.cancelledOn?'':btn('pause',s.paused?'Resume':'Pause','link',s.id)+
+      edit('subscription',s.id,s.entry.name)+btn('stopSubscription','Cancel','link danger',s.id)
+    return `<div class="planRow">
+      ${badge(categoryBadge(s.entry.cat))}
+      <div><b>${esc(s.entry.name)}</b><p>${timing} · ${esc(accountName(s.entry.account))}</p></div>
+      <div class="planRate"><b>${money(s.entry.amount)}</b><p>${esc(s.frequency)}</p></div>
+      <details><summary>Price history</summary>${history}</details>
+      <div class="actions">${controls}</div>
+    </div>`
+  }).join('')
+  return panel('Subscription costs','',costs)+
+    '<div class="tabs planTabs">'+tabs+'</div>'+
+    panel(status==='active'?'Upcoming renewals':status==='paused'?'Paused subscriptions':'Cancelled subscriptions','',
+      list||empty('No '+status+' subscriptions.'))+
+    '<p>To move a recurring expense here, edit it in Schedules and select Track as subscription. Artha records expenses but never makes payments.</p>'
 }
 function post(){
   if(dialog.open||document.hidden||locked)return
@@ -224,11 +261,25 @@ function featureClick(action,id){
   switch(action){
     case 'More':go('Accounts');break
     case 'schedule':transaction(id,true);break
+    case 'subscription':transaction(id,true,true);break
+    case 'planStatus':filters.status=id;render();break
+    case 'stopSubscription':{
+      const s=db.schedules.find(s=>s.id===id)
+      const form=modal('Cancel subscription?',`<p>Stop recording ${esc(s.entry.name)}? Past expenses stay in Transactions. Cancel with the provider separately to stop billing.</p>`,'Cancel subscription')
+      bind(form,()=>{
+        Planner.cancelSubscription(s,today())
+        filters.status='cancelled'
+        save('Subscription cancelled')
+      })
+      break
+    }
     case 'pause':{
       const s=db.schedules.find(s=>s.id===id)
       if(s.paused&&s.next<today()&&!confirm('Resume and post past due entries? Edit the next date first to skip them.'))return
       s.paused=!s.paused
-      Planner.postDue(db,today());save(s.paused?'Schedule paused':'Schedule resumed');break
+      Planner.postDue(db,today())
+      if(s.subscription)filters.status=s.subscription.cancelledOn?'cancelled':s.paused?'paused':'active'
+      save((s.subscription?'Subscription':'Schedule')+(s.paused?' paused':' resumed'));break
     }
     case 'monthly':case 'yearly':annual=action==='yearly';go('Budgets');break
     case 'alerts':alertsModal();break
@@ -273,6 +324,16 @@ function validate(data){
   const unique=list=>Array.isArray(list)&&list.every(r=>valid(r.id))&&new Set(list.map(r=>r.id)).size===list.length
   const ids=new Set(accounts.map(a=>a.id))
   const cats=[...categories.Expense,...categories.Income]
+  const validSubscription=s=>{
+    const sub=s.subscription
+    if(sub===undefined)return true
+    return sub&&s.entry.type==='Expense'&&s.frequency!=='Once'&&(!s.end||s.end>=s.next)&&
+      typeof sub.trial==='boolean'&&typeof s.paused==='boolean'&&
+      (sub.cancelledOn===undefined||s.paused&&date(sub.cancelledOn))&&
+      Array.isArray(sub.prices)&&sub.prices.at(-1)?.amount===s.entry.amount&&
+      sub.prices.at(-1).frequency===s.frequency&&sub.prices.every(p=>
+        date(p.date)&&amount(p.amount)&&p.frequency!=='Once'&&Planner.frequencies.includes(p.frequency))
+  }
   const validEntry=r=>valid(r.name)&&ids.has(r.account)&&amount(r.amount)&&date(r.date)&&
     (r.tags===undefined||Array.isArray(r.tags)&&r.tags.every(tag))&&
     (r.note===undefined||typeof r.note==='string')&&
@@ -284,7 +345,7 @@ function validate(data){
     !cats.every(c=>valid(c)&&!Object.hasOwn(Object.prototype,c)&&c!=='Transfer')||
     ![budgets,yearly].every(b=>b&&typeof b==='object'&&!Array.isArray(b)&&Object.entries(b).every(([c,v])=>categories.Expense.includes(c)&&amount(v)))||
     !Array.isArray(tags)||!tags.every(tag)||!rows.every(validEntry)||
-    !schedules.every(s=>validEntry(s.entry)&&date(s.next)&&(!s.end||date(s.end))&&Planner.frequencies.includes(s.frequency)&&Number.isInteger(s.anchor)&&s.anchor>0&&s.anchor<=31)||
+    !schedules.every(s=>validEntry(s.entry)&&date(s.next)&&(!s.end||date(s.end))&&Planner.frequencies.includes(s.frequency)&&Number.isInteger(s.anchor)&&s.anchor>0&&s.anchor<=31&&validSubscription(s))||
     !views.every(v=>valid(v.name)&&v.filters&&typeof v.filters==='object'&&Object.entries(v.filters).every(([key,val])=>key==='all'?typeof val==='boolean':['account','cat','type','q','tag'].includes(key)&&typeof val==='string'))||
     !loans.every(l=>valid(l.name)&&amount(l.amount)&&['Lent','Borrowed'].includes(l.kind)&&(!l.date||date(l.date))&&Array.isArray(l.payments)&&l.payments.every(p=>date(p.date)&&amount(p.amount))&&sum(l.payments)<=l.amount)||
     !bills.every(b=>valid(b.name)&&amount(b.amount)&&date(b.date)&&['Monthly','Once'].includes(b.repeat)&&Number.isInteger(b.anchor)&&b.anchor>0&&b.anchor<=31))throw Error('Invalid Artha backup')

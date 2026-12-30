@@ -24,6 +24,14 @@ struct More: View {
           }
         }
         NavigationLink {
+          Subscriptions()
+        } label: {
+          HStack(spacing: 12) {
+            Badge("arrow.triangle.2.circlepath", Palette.purple).icon(34)
+            Text("Subscriptions")
+          }
+        }
+        NavigationLink {
           Bills()
         } label: {
           HStack(spacing: 12) {
@@ -98,7 +106,7 @@ struct Schedules: View {
   var body: some View {
     List {
       Button("Schedule transaction", systemImage: "plus") { s.show(.entry(nil, nil, true)) }
-      ForEach(s.db.schedules.sorted { $0.next < $1.next }) { a in
+      ForEach(s.db.schedules.filter { $0.subscription == nil }.sorted { $0.next < $1.next }) { a in
         VStack(alignment: .leading, spacing: 10) {
           Button {
             s.show(.entry(nil, a, true))
@@ -116,7 +124,7 @@ struct Schedules: View {
         }
       }
       Text(
-        "Due entries post when Artha opens. Ending a schedule keeps previous transactions. No bank payments are made."
+        "Due entries post when Artha opens. No bank payments are made. Edit a repeating expense and turn on Track as subscription to move it to Subscriptions."
       ).font(.footnote).foregroundStyle(.secondary)
     }.navigationTitle("Schedules")
       .confirmationDialog(
@@ -133,6 +141,142 @@ struct Schedules: View {
     }
   }
 }
+struct Subscriptions: View {
+  @EnvironmentObject var s: Store
+  @State private var status = "Active"
+  @State private var stopping: Schedule?
+  @State private var resuming: Schedule?
+
+  var body: some View {
+    let annual = s.db.annualSubscriptionCost
+    let active = s.db.activeSubscriptions
+    let paused = s.db.schedules.filter {
+      $0.subscription != nil && $0.paused && $0.subscription?.cancelledOn == nil
+    }.sorted { $0.next < $1.next }
+    let cancelled = s.db.schedules.filter { $0.subscription?.cancelledOn != nil }
+      .sorted { ($0.subscription?.cancelledOn ?? "") > ($1.subscription?.cancelledOn ?? "") }
+    let list = status == "Active" ? active : status == "Paused" ? paused : cancelled
+    List {
+      Section {
+        HStack(spacing: 16) {
+          cost("Monthly", monthlyCost(annual))
+          Divider()
+          cost("Annual", annual)
+        }.padding(.vertical, 6)
+      } footer: {
+        Text("Estimated at active rates, including trials after they convert.")
+      }
+      Button("Add subscription", systemImage: "plus") {
+        status = "Active"
+        s.show(.newSubscription)
+      }
+      Picker("Status", selection: $status) {
+        Text("Active (\(active.count))").tag("Active")
+        Text("Paused (\(paused.count))").tag("Paused")
+        Text("Cancelled (\(cancelled.count))").tag("Cancelled")
+      }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+      Section(status == "Active" ? "Upcoming renewals" : status) {
+        if list.isEmpty {
+          Text("No \(status.lowercased()) subscriptions").foregroundStyle(.secondary)
+        }
+        ForEach(list) { plan in
+          subscriptionRow(plan)
+        }
+      }
+      Text("To move a recurring expense here, edit it in Schedules and turn on Track as subscription. Artha records expenses but never makes payments.")
+        .font(.footnote).foregroundStyle(.secondary)
+    }
+    .listSectionSpacing(14).navigationTitle("Subscriptions")
+    .confirmationDialog("Stop recording this subscription?", isPresented: Binding(
+      get: { stopping != nil }, set: { if !$0 { stopping = nil } }),
+      titleVisibility: .visible, presenting: stopping
+    ) { plan in
+      Button("Cancel subscription", role: .destructive) {
+        updateStatus(plan) { $0.cancelSubscription(on: Date().ledgerDay) }
+      }
+    } message: { _ in
+      Text("Past expenses stay in Activity. Cancel with the provider separately to stop billing.")
+    }
+    .confirmationDialog("Post missed renewals?", isPresented: Binding(
+      get: { resuming != nil }, set: { if !$0 { resuming = nil } }),
+      titleVisibility: .visible, presenting: resuming
+    ) { plan in
+      Button("Resume and post") { toggle(plan) }
+      Button("Edit next date") { s.show(.entry(nil, plan, true)) }
+    }
+  }
+
+  // Round the combined amount once, to the same minor unit as the web app.
+  private func monthlyCost(_ annual: Decimal) -> Decimal {
+    var amount = annual / 12
+    var rounded = Decimal.zero
+    NSDecimalRound(&rounded, &amount, 0, .plain)
+    return rounded
+  }
+
+  private func cost(_ title: String, _ amount: Decimal) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(title).font(.subheadline).foregroundStyle(.secondary)
+      Text(s.moneyDecimal(amount)).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.5)
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func toggle(_ plan: Schedule) {
+    updateStatus(plan) { $0.paused = !plan.paused }
+  }
+
+  private func updateStatus(_ plan: Schedule, change: (inout Schedule) -> Void) {
+    // A sync can finish while the confirmation dialog is open.
+    guard let index = s.db.schedules.firstIndex(where: { $0.id == plan.id }),
+      let sub = s.db.schedules[index].subscription, sub.cancelledOn == nil,
+      s.update({ change(&$0.schedules[index]) }),
+      let updated = s.db.schedules.first(where: { $0.id == plan.id })
+    else { return }
+    status = updated.subscription?.cancelledOn != nil ? "Cancelled" : updated.paused ? "Paused" : "Active"
+  }
+
+  @ViewBuilder private func subscriptionRow(_ plan: Schedule) -> some View {
+    if let sub = plan.subscription {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack {
+          Badge.category(plan.entry.cat).icon(36)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(plan.entry.name).font(.headline)
+            Text(s.db.name(plan.entry.account)).font(.caption).foregroundStyle(.secondary)
+          }
+          Spacer()
+          VStack(alignment: .trailing, spacing: 4) {
+            Text(s.money(plan.entry.amount)).monospacedDigit()
+            Text(plan.frequency).font(.caption).foregroundStyle(.secondary)
+          }
+        }
+        if let end = sub.cancelledOn {
+          Text("Stopped \(end)").font(.subheadline).foregroundStyle(.secondary)
+        } else {
+          Text((plan.paused ? "Paused · Next date " : sub.trial ? "Trial ends " : "Renews ") + plan.next)
+            .font(.subheadline).foregroundStyle(sub.trial ? Palette.amber : Palette.accent)
+          HStack {
+            Button("Edit") { s.show(.entry(nil, plan, true)) }
+            Spacer()
+            Button(plan.paused ? "Resume" : "Pause") {
+              if plan.paused && plan.next < Date().ledgerDay { resuming = plan }
+              else { toggle(plan) }
+            }
+            Spacer()
+            Button("Cancel", role: .destructive) { stopping = plan }
+          }.buttonStyle(.borderless)
+        }
+        DisclosureGroup("Price history") {
+          ForEach(sub.prices.indices.reversed(), id: \.self) { i in
+            let price = sub.prices[i]
+            LabeledContent(price.date, value: s.money(price.amount) + " · " + price.frequency)
+          }
+        }.font(.caption)
+      }.padding(.vertical, 5)
+    }
+  }
+}
+
 struct Bills: View {
   @EnvironmentObject var s: Store
   @State var paid: Bill?

@@ -202,7 +202,15 @@ struct Ledger: Codable {
         r.series = s.id
         r.date = s.next
         if ids.insert(r.id).inserted { rows.append(r) }
-        s.next = advance(s.next, s.frequency, s.anchor)
+        let next = advance(s.next, s.frequency, s.anchor)
+        if s.subscription != nil {
+          s.subscription?.trial = false
+          if !s.end.isEmpty && next > s.end {
+            s.cancelSubscription(on: s.next)
+            break
+          }
+        }
+        s.next = next
       }
       if !s.next.isEmpty && (s.end.isEmpty || s.next <= s.end) { active.append(s) }
     }
@@ -252,6 +260,16 @@ struct Ledger: Codable {
       guard frequencies.contains(s.frequency), (1...31).contains(s.anchor), dayDate(s.next) != nil,
         s.end.isEmpty || dayDate(s.end) != nil
       else { throw invalid }
+      if let sub = s.subscription {
+        guard s.entry.type == .expense, Subscription.cycles[s.frequency] != nil,
+          s.end.isEmpty || s.next <= s.end,
+          sub.cancelledOn.map({ s.paused && dayDate($0) != nil }) ?? true,
+          sub.prices.last?.amount == s.entry.amount, sub.prices.last?.frequency == s.frequency,
+          sub.prices.allSatisfy({
+            positive($0.amount) && dayDate($0.date) != nil && Subscription.cycles[$0.frequency] != nil
+          })
+        else { throw invalid }
+      }
     }
     for b in bills {
       guard valid(b.name), positive(b.amount), dayDate(b.date) != nil,
@@ -369,10 +387,45 @@ struct SavedView: Codable, Identifiable {
   var id = UUID().uuidString
   var name: String, filters: Filters
 }
+struct Subscription: Codable {
+  static let cycles = [
+    "Daily": 365, "Weekly": 52, "Every two weeks": 26, "Monthly": 12, "Quarterly": 4, "Yearly": 1,
+  ]
+  struct Price: Codable {
+    var date: String, amount: Int, frequency: String
+  }
+  var trial = false
+  var cancelledOn: String?
+  var prices: [Price] = []
+
+  mutating func record(_ amount: Int, frequency: String, on day: String) {
+    if prices.last?.amount != amount || prices.last?.frequency != frequency {
+      prices.append(Price(date: day, amount: amount, frequency: frequency))
+    }
+  }
+}
+
+extension Ledger {
+  var activeSubscriptions: [Schedule] {
+    schedules.filter { $0.subscription != nil && !$0.paused }.sorted { $0.next < $1.next }
+  }
+  var annualSubscriptionCost: Decimal {
+    activeSubscriptions.reduce(Decimal.zero) {
+      $0 + Decimal($1.entry.amount) * Decimal(Subscription.cycles[$1.frequency] ?? 0)
+    }
+  }
+}
+
 struct Schedule: Codable, Identifiable {
   var id = UUID().uuidString
   var entry: Entry, next: String, frequency: String, anchor: Int, end = "",
     paused = false
+  var subscription: Subscription?
+
+  mutating func cancelSubscription(on day: String) {
+    paused = true
+    subscription?.cancelledOn = day
+  }
 }
 struct Payment: Codable { var amount: Int, date: String }
 struct Loan: Codable, Identifiable {

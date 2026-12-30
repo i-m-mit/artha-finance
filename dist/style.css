@@ -326,6 +326,30 @@ h2{font-size:1.08rem}
 .tabs,.alerts,.panel,.viewbar{margin-bottom:18px}
 .tabs button,.notice,.viewbar>div{font-size:.88rem;background:var(--card);border-radius:12px;border:1px solid var(--line);padding:11px 16px}
 .tabs .active{background:var(--selected);color:var(--accent);border-color:transparent}
+.planCosts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 10px}
+.planCosts>div{background:var(--selected);color:var(--accent);padding:16px;border-radius:16px;font-size:.88rem;font-weight:550}
+.planCosts strong{display:block;color:var(--text);font-size:clamp(1.15rem,3vw,1.8rem);margin-top:6px;overflow-wrap:anywhere}
+.planRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;align-items:center;padding:18px 0 4px;margin-top:12px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.planRow p{font-size:.83rem;margin-top:4px}
+.planRate{text-align:right}
+.planRow details{grid-column:2/-1;font-size:.85rem}
+.planRow summary{cursor:pointer;color:var(--accent);width:fit-content;padding:6px 0}
+.planRow .actions{grid-column:2/-1;justify-self:start}
+.planRow .actions:empty{display:none}
+.planRow .actions button{flex:none;padding:0 8px}
+.notice[data-action="Subscriptions"]{color:var(--purple);background:color-mix(in srgb,var(--purple) 10%,var(--card))}
+@media(min-width:761px){
+  .planRow{grid-template-columns:auto minmax(0,1fr) auto auto}
+  .planRow .actions{grid-row:1;grid-column:4;margin-left:18px}
+}
+@media(max-width:600px){
+  .planCosts{gap:8px}
+  .planCosts>div{padding:12px}
+  .planRow{gap:6px 10px}
+  .planRow details,.planRow .actions{grid-column:1/-1}
+  .planRow .actions{justify-self:stretch}
+  .planRow .planRate{max-width:32vw}
+}
 .notice{color:var(--amber);background:color-mix(in srgb,var(--amber) 12%,var(--canvas));border:0;border-radius:20px}
 .notice[data-action="Card bills"]{color:var(--blue);background:color-mix(in srgb,var(--blue) 12%,var(--canvas))}
 .viewbar>div{padding:0 5px;gap:0}

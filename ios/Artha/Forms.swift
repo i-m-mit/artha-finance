@@ -118,6 +118,9 @@ struct EntryForm: View {
   let row: Entry?
   let schedule: Schedule?
   let plan: Bool
+  let subscriptionMode: Bool
+  @State var trackSubscription = false
+  @State var trial: Bool
   @State var item: Entry
   @State var amount: String
   @State var tags: String
@@ -130,11 +133,13 @@ struct EntryForm: View {
   @State var loading = false
   @State var zoom = false
   @StateObject private var voice = Voice()
-  init(s: Store, row: Entry?, schedule: Schedule?, plan: Bool) {
+  init(s: Store, row: Entry?, schedule: Schedule?, plan: Bool, subscription: Bool = false) {
     self.s = s
     self.row = row
     self.schedule = schedule
     self.plan = plan
+    subscriptionMode = subscription || schedule?.subscription != nil
+    _trial = State(initialValue: schedule?.subscription?.trial ?? false)
     let f = s.page == .transactions ? s.filter : Filters()
     let type =
       Kind(rawValue: f.type) ?? (s.db.choices(.income).contains(f.cat) ? .income : .expense)
@@ -161,10 +166,14 @@ struct EntryForm: View {
   var recurring: Bool {
     row == nil && (plan || frequency != "Once" || date.ledgerDay > Date().ledgerDay)
   }
+  var isSubscription: Bool {
+    subscriptionMode || (trackSubscription && item.type == .expense && frequency != "Once")
+  }
   var valid: Bool {
     !voice.active && !loading && !item.name.clean.isEmpty && (Money.parse(amount) ?? 0) > 0
       && parseTags(tags) != nil
       && (item.type != .transfer || target != nil)
+      && (!isSubscription || !trial || date.ledgerDay > Date().ledgerDay)
       && (!ends || frequency == "Once" || end.ledgerDay >= date.ledgerDay)
   }
   func save() -> Bool {
@@ -178,11 +187,18 @@ struct EntryForm: View {
     let ok = s.update { db in
       if recurring {
         let anchor = schedule?.next == r.date ? schedule!.anchor : Int(r.date.suffix(2)) ?? 1
+        var subscription: Subscription?
+        if isSubscription {
+          var details = schedule?.subscription ?? Subscription()
+          details.trial = trial
+          details.record(r.amount, frequency: frequency, on: Date().ledgerDay)
+          subscription = details
+        }
         db.schedules.put(
           Schedule(
             id: schedule?.id ?? UUID().uuidString, entry: r, next: r.date, frequency: frequency,
             anchor: anchor, end: ends && frequency != "Once" ? end.ledgerDay : "",
-            paused: schedule?.paused ?? false))
+            paused: schedule?.paused ?? false, subscription: subscription))
       } else {
         db.rows.put(r)
       }
@@ -201,13 +217,15 @@ struct EntryForm: View {
   }
   var body: some View {
     Editor(
-      title: plan ? "Schedule" : row == nil ? "New transaction" : "Edit transaction", valid: valid,
-      save: save, delete: row != nil || schedule != nil ? remove : nil
+      title: isSubscription ? "Subscription" : plan ? "Schedule" : row == nil ? "New transaction" : "Edit transaction", valid: valid,
+      save: save, delete: row != nil || (schedule != nil && !subscriptionMode) ? remove : nil
     ) {
-      Picker("Type", selection: $item.type) {
-        ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }.pickerStyle(.segmented)
-        .onChange(of: item.type) { item.cat = s.db.choices(item.type)[0] }
+      if !subscriptionMode {
+        Picker("Type", selection: $item.type) {
+          ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.segmented)
+          .onChange(of: item.type) { item.cat = s.db.choices(item.type)[0] }
+      }
       Section {
         HStack(spacing: 12) {
           Badge.category(item.cat).icon(36)
@@ -232,9 +250,16 @@ struct EntryForm: View {
         Text("Say “Coffee 120” or type it above. Review the amount and category.")
       }
       Section {
+        if isSubscription {
+          Toggle("Free trial", isOn: $trial)
+        }
         DatePicker(
-          plan ? "Next date" : "Date", selection: $date, in: dayDate("1900-01-01")!...,
+          isSubscription ? (trial ? "First charge" : "Next renewal") : plan ? "Next date" : "Date",
+          selection: $date, in: dayDate("1900-01-01")!...,
           displayedComponents: .date)
+        if isSubscription && trial {
+          Text("Choose a future first charge date. No expense posts during the trial.").font(.caption)
+        }
         Picker(item.type == .transfer ? "From" : "Account", selection: $item.account) {
           ForEach(s.db.accounts) { Text($0.name).tag($0.id) }
         }
@@ -250,13 +275,19 @@ struct EntryForm: View {
           Options(title: "Category", value: $item.cat, choices: s.db.choices(item.type))
         }
         if row == nil {
-          Options(title: "Repeat", value: $frequency, choices: frequencies)
+          Options(title: "Repeat", value: $frequency,
+            choices: subscriptionMode ? Array(frequencies.dropFirst()) : frequencies)
           if frequency != "Once" {
+            if !subscriptionMode && item.type == .expense {
+              Toggle("Track as subscription", isOn: $trackSubscription)
+            }
             Toggle("End date", isOn: $ends)
             if ends { DatePicker("Through", selection: $end, displayedComponents: .date) }
           }
           if recurring {
-            Text("Due entries post when Artha is open. Manage future entries in More → Schedules.")
+            Text(isSubscription
+              ? "Artha records each charge when due. Manage it in More → Subscriptions."
+              : "Due entries post when Artha is open. Manage future entries in More → Schedules.")
               .font(.caption)
           }
         }
