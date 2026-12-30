@@ -2,6 +2,31 @@ import XCTest
 
 final class ArthaUITests: XCTestCase {
   @MainActor
+  private func swipeBack(in app: XCUIApplication) {
+    let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
+    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+    edge.press(forDuration: 0.05, thenDragTo: end)
+  }
+
+  @MainActor
+  func testAccountSwipeBack() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-testLedger", UUID().uuidString]
+    app.launch()
+    app.buttons["More"].tap()
+    app.buttons["Accounts"].tap()
+    let cash = app.buttons["account-Cash"]
+    XCTAssertTrue(cash.waitForExistence(timeout: 5))
+    cash.tap()
+    XCTAssertTrue(app.buttons["Clear · All dates · Cash"].waitForExistence(timeout: 5))
+    swipeBack(in: app)
+    XCTAssertTrue(app.navigationBars["Accounts"].waitForExistence(timeout: 5))
+    XCTAssertTrue(cash.isHittable)
+    app.buttons["Activity"].tap()
+    XCTAssertTrue(app.buttons["chooseMonth"].waitForExistence(timeout: 5))
+  }
+
+  @MainActor
   func testCategorySwipeBack() {
     let app = XCUIApplication()
     app.launchArguments = ["-testLedger", UUID().uuidString]
@@ -19,8 +44,7 @@ final class ArthaUITests: XCTestCase {
       category.tap()
       let filter = allDates ? "Clear · All dates · Housing" : "Clear · Housing"
       XCTAssertTrue(app.buttons[filter].waitForExistence(timeout: 5))
-      let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5))
-      edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+      swipeBack(in: app)
       XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
       XCTAssertTrue(category.isHittable)
     }

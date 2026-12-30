@@ -73,6 +73,7 @@ struct More: View {
 }
 private struct Accounts: View {
   @EnvironmentObject var s: Store
+  @State private var selectedAccount: String?
   var body: some View {
     let db = s.db
     List {
@@ -81,12 +82,14 @@ private struct Accounts: View {
         ForEach(db.accounts) { a in
           HStack {
             Button {
-              s.activity(Filters(account: a.id, all: true))
+              selectedAccount = a.id
             } label: {
-              Badge.account(a.kind).icon(36)
-              Text(a.name).fontWeight(.medium)
-              Spacer()
-              Text(s.money(db.balance(a, through: s.key))).monospacedDigit()
+              HStack {
+                Badge.account(a.kind).icon(36)
+                Text(a.name).fontWeight(.medium)
+                Spacer()
+                Text(s.money(db.balance(a, through: s.key))).monospacedDigit()
+              }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("account-\(a.name)")
             Button("Edit " + a.name, systemImage: "pencil") { s.show(.account(a)) }.labelStyle(
               .iconOnly
@@ -98,6 +101,9 @@ private struct Accounts: View {
     }
     .listSectionSpacing(14)
     .navigationTitle("Accounts")
+    .navigationDestination(item: $selectedAccount) { id in
+      ActivityDetail(filter: Filters(account: id, all: true))
+    }
   }
 }
 

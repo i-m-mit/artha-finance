@@ -397,21 +397,21 @@ function details(){
 function go(p,f={}){
   page=p;filters=f;dialog.close();render();post();window.scrollTo(0,0)
 }
-// Keep category names and filters out of URLs and persisted browser history.
-const categoryRoutes=new Map()
-function openCategory(cat){
+// Keep account and category filters out of URLs and persisted browser history.
+const activityRoutes=new Map()
+function openActivity(filter){
   const source=uid(),destination=uid()
-  categoryRoutes.set(source,{page,month,details:dialog.open,scroll:dialog.scrollTop})
-  categoryRoutes.set(destination,{page:'Transactions',month,cat})
+  activityRoutes.set(source,{page,month,details:dialog.open,scroll:dialog.scrollTop})
+  activityRoutes.set(destination,{page:'Transactions',month,filter})
   history.replaceState({route:source},'')
   history.pushState({route:destination},'')
-  go('Transactions',{cat})
+  go('Transactions',{...filter})
 }
 window.addEventListener('popstate',event=>{
-  const route=categoryRoutes.get(event.state?.route)
+  const route=activityRoutes.get(event.state?.route)
   if(!route||locked)return
   month=route.month
-  go(route.page,route.cat?{cat:route.cat}:{})
+  go(route.page,{...route.filter})
   if(route.details){details();dialog.scrollTop=route.scroll}
 })
 document.addEventListener('click',e=>{
@@ -425,11 +425,11 @@ document.addEventListener('click',e=>{
     case 'year':calendar(Number(id));break
     case 'selectMonth':month=id;filters.all=false;dialog.close();render();break
     case 'inspect':month=id;go('Transactions');break
-    case 'category':openCategory(id);break
+    case 'category':openActivity({cat:id});break
     case 'hashtag':go('Transactions',{...filters,tag:id});break
-    case 'history':go('Transactions',{account:id,all:true});break
+    case 'history':openActivity({account:id,all:true});break
     case 'switch':
-      categoryRoutes.clear()
+      activityRoutes.clear()
       mode=mode==='demo'?'personal':'demo';localStorage.setItem(storagePrefix+'.mode',mode)
       dialog.close();page="Overview";filters={};month=monthKey(new Date());startWorkspace();break
     case 'close':dialog.close();break
