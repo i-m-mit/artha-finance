@@ -22,6 +22,62 @@ enum Lock {
     return digest(pin, Data(data.prefix(16))) == Data(data.suffix(32))
   }
 }
+// A root SwiftUI overlay would sit behind presented sheets. Keep the original
+// window (including navigation, sheets and drafts) intact underneath this one.
+struct PrivacyWindow: UIViewRepresentable {
+  let store: Store
+  let locked: Bool
+
+  final class Anchor: UIView {
+    var cover: UIWindow?
+    var showingUnlock = false
+    var store: Store?
+    var locked = false
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      updateCover()
+    }
+
+    func updateCover() {
+      guard let scene = window?.windowScene, let store else {
+        cover?.isHidden = true
+        cover = nil
+        showingUnlock = false
+        return
+      }
+      if cover == nil {
+        let shield = UIWindow(windowScene: scene)
+        shield.windowLevel = .alert + 1
+        shield.backgroundColor = .systemBackground
+        shield.rootViewController = UIViewController()
+        shield.isHidden = false
+        cover = shield
+      }
+      if locked, let cover, !showingUnlock {
+        showingUnlock = true
+        window?.endEditing(true)
+        cover.rootViewController = UIHostingController(
+          rootView: Unlock().environmentObject(store).tint(Palette.accent))
+        cover.makeKeyAndVisible()
+      }
+    }
+  }
+
+  func makeUIView(context: Context) -> Anchor { Anchor() }
+  func updateUIView(_ view: Anchor, context: Context) {
+    view.store = store
+    view.locked = locked
+    view.updateCover()
+  }
+  static func dismantleUIView(_ view: Anchor, coordinator: ()) {
+    let restoreKey = view.cover?.isKeyWindow == true
+    view.cover?.isHidden = true
+    view.cover = nil
+    if restoreKey { view.window?.makeKey() }
+  }
+}
+
 struct Unlock: View {
   @EnvironmentObject var s: Store
   @State var pin = ""
@@ -122,7 +178,7 @@ struct Privacy: View {
         if enabled { Button("Lock now") { s.locked = true } }
       }
       Text(
-        "Locks when Artha goes into the background. Keep a private backup and remember your PIN. The screen lock does not encrypt exports."
+        "Locks on launch or after one minute away. Lock now skips the wait. Keep a private backup and remember your PIN. The screen lock does not encrypt exports."
       )
     }.navigationTitle("Privacy")
   }
@@ -202,7 +258,15 @@ struct SettingsRows: View {
   }
 }
 struct Pairing: View {
+  struct Preview: Identifiable {
+    let id = UUID()
+    let mac: Mac
+    let version: Int
+    let count: Int
+  }
   @EnvironmentObject var s: Store
+  @State private var preview: Preview?
+  @State private var checking = false
   @State var address = ""
   @State var code = ""
   @State var confirm = false
@@ -225,18 +289,51 @@ struct Pairing: View {
           Button(reveal ? "Hide pairing code" : "Show pairing code") { reveal.toggle() }
           Button("Disconnect", role: .destructive) { disconnect = true }
         } else {
-          TextField("https://your-mac:4443", text: $address).keyboardType(.URL)
+          TextField("Mac URL", text: $address, prompt: Text("iPhone sync URL from Terminal"))
+            .keyboardType(.URL)
             .textInputAutocapitalization(.never).autocorrectionDisabled()
-          SecureField("Pairing code", text: $code)
-          Button("Connect") { confirm = true }.disabled(address.isEmpty || code.isEmpty)
+          SecureField("Pairing code", text: $code).textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+          Button("Use iPhone records", systemImage: "iphone") {
+            Task { await reviewMac() }
+          }.disabled(address.clean.isEmpty || code.clean.isEmpty)
+          Button("Use Mac records", systemImage: "desktopcomputer") { confirm = true }
+            .disabled(address.clean.isEmpty || code.clean.isEmpty)
         }
-        if s.busy { ProgressView() }
-      }.disabled(s.busy)
+        if s.busy || checking { ProgressView() }
+      }.disabled(s.busy || checking)
+      if s.state.pair == nil {
+        Section("First connection") {
+          Text(
+            "Choose which copy to keep. Pairing replaces the other copy without merging. Export any unsynced changes first."
+          )
+          Text(
+            "On your Mac, start Artha Phone. Enter the iPhone sync URL and the code from Settings → Sync & backups. Use HTTP only with a private IP on trusted Wi-Fi, or use trusted HTTPS."
+          )
+        }
+      }
       Text(
-        "Use a trusted HTTPS server on your network. Get the code from the Mac’s Sync & backups screen. Keep it private. Artha syncs on save, on return and every 30 seconds while open."
+        "Artha syncs on save, on return and every 30 seconds while open. Keep your pairing code private."
       )
     }
     .navigationTitle("Mac sync")
+    .confirmationDialog(
+      "Replace Mac records with this iPhone?",
+      isPresented: Binding(
+        get: { preview != nil }, set: { if !$0 { preview = nil } }
+      ), titleVisibility: .visible, presenting: preview
+    ) { item in
+      Button("Back up Mac and use iPhone", role: .destructive) {
+        Task {
+          await s.seedMac(item.mac, version: item.version)
+          if s.state.pair != nil { code = "" }
+        }
+      }
+    } message: { item in
+      Text(
+        "iPhone: \(s.db.rows.count) transactions. Mac: \(item.count). Artha saves a separate Mac database backup first, then replaces the Mac ledger. Browser-only changes aren’t backed up."
+      )
+    }
     .confirmationDialog(
       "Replace iPhone records with the Mac ledger?", isPresented: $confirm,
       titleVisibility: .visible
@@ -254,5 +351,18 @@ struct Pairing: View {
     .confirmationDialog(
       "Keep this copy and stop syncing?", isPresented: $disconnect, titleVisibility: .visible
     ) { Button("Disconnect", role: .destructive) { s.disconnect() } }
+  }
+
+  private func reviewMac() async {
+    checking = true
+    defer { checking = false }
+    do {
+      let key = try Mac.pairingKey(code)
+      let mac = try Mac(address, key)
+      let summary = try await mac.preview()
+      preview = Preview(mac: mac, version: summary.version, count: summary.count)
+    } catch {
+      s.error = Mac.guidance(error) + " Neither ledger was replaced."
+    }
   }
 }

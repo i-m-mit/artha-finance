@@ -81,13 +81,14 @@ export async function openStore(directory){
     if(result!=='1')return false
     return true
   }
-  async function backup(){
+  async function backup(destination=file+'.bak'){
     const tmp=join(dir,'backup-'+randomBytes(8).toString('hex'))
     try{
       await query('VACUUM INTO '+literal(tmp)+';')
       await chmod(tmp,0o600)
-      await rename(tmp,file+'.bak')
+      await rename(tmp,destination)
     }finally{await unlink(tmp).catch(()=>{})}
   }
-  return {read,write,localKey,backup,file}
+  const backupBeforePairing=()=>backup(file+'.before-phone-'+Date.now()+'-'+randomBytes(4).toString('hex')+'.bak')
+  return {read,write,localKey,backup,backupBeforePairing,file}
 }

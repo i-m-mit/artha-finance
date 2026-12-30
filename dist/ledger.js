@@ -23,6 +23,17 @@ const Ledger = (() => {
   }
   const sum = rows => rows.reduce((total,row)=>total+row.amount,0)
   const period = (db,key) => db.rows.filter(r=>r.date.startsWith(key))
+  // Preserve the filtered list's order, including newest-first within a date.
+  function activityDays(rows){
+    const days=[]
+    for(const row of rows){
+      if(days.at(-1)?.date!==row.date)days.push({date:row.date,rows:[],net:0})
+      const day=days.at(-1)
+      day.rows.push(row)
+      day.net+=row.type==='Income'?row.amount:row.type==='Expense'?-row.amount:0
+    }
+    return days
+  }
   function totals(db,key){
     const rows = period(db,key)
     const income = sum(rows.filter(r=>r.type==='Income'))
@@ -82,6 +93,6 @@ const Ledger = (() => {
     db.budgets={'Food & dining':1800000,Shopping:1200000,Transport:800000,Entertainment:600000}
     return db
   }
-  return {categories,monthKey,shift,sum,period,totals,balance,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}
+  return {categories,monthKey,shift,sum,period,totals,activityDays,balance,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}
 })()
 if(typeof module!=='undefined') module.exports=Ledger

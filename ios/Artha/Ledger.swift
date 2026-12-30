@@ -72,6 +72,30 @@ struct Entry: Codable, Identifiable {
   }
 }
 
+struct ActivityDay: Identifiable {
+  let id: String
+  var entries: [Entry] = []
+  var net: Int {
+    entries.reduce(0) { total, entry in
+      switch entry.type {
+      case .income: total + entry.amount
+      case .expense: total - entry.amount
+      case .transfer: total
+      }
+    }
+  }
+
+  // Results are already newest first, including insertion order within a day.
+  static func grouped(_ results: [Entry]) -> [ActivityDay] {
+    var days: [ActivityDay] = []
+    for row in results {
+      if days.last?.id != row.date { days.append(ActivityDay(id: row.date)) }
+      days[days.count - 1].entries.append(row)
+    }
+    return days
+  }
+}
+
 struct Ledger: Codable {
   var accounts = [Account(name: "Cash", opening: 0)]
   var rows: [Entry] = []

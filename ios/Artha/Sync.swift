@@ -58,31 +58,146 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
 struct Mac {
   let endpoint: URL
   let key: Data
+
+  enum PairingError: Error {
+    case malformedCode, rejected, wrongServer, unreadableLedger
+  }
+
+  static func pairingKey(_ code: String) throws -> Data {
+    var text = code.filter { !$0.isWhitespace }
+    if text.count == 43 { text += "=" }
+    guard let data = Data(base64Encoded: text), data.count == 32,
+      data.base64EncodedString() == text
+    else { throw PairingError.malformedCode }
+    return data
+  }
+
+  static func guidance(_ error: Error) -> String {
+    switch error {
+    case PairingError.malformedCode:
+      return "Incomplete or invalid pairing code. Copy the full code from Show pairing code in Mac Settings."
+    case PairingError.rejected:
+      return "The server refused pairing. Use the iPhone sync URL from Start Artha Phone, copy the current Mac pairing code and check that the clocks are within two minutes."
+    case PairingError.wrongServer:
+      return "No Artha pairing service at this address. Restart Start Artha Phone on the Mac and use its iPhone sync URL."
+    case PairingError.unreadableLedger:
+      return "The Mac was verified, but Artha couldn’t read its ledger. Check that both apps are up to date."
+    case URLError.badURL:
+      return "Enter the iPhone sync URL printed on the Mac, including the port. On a physical iPhone, localhost and 127.0.0.1 refer to the phone."
+    case URLError.notConnectedToInternet, URLError.dataNotAllowed:
+      return "Check Wi-Fi and enable Artha in Settings → Privacy & Security → Local Network on your iPhone. Then try again."
+    case URLError.cannotConnectToHost, URLError.cannotFindHost, URLError.timedOut, URLError.networkConnectionLost:
+      return "Can’t reach the Mac. Open the same URL in Safari on this iPhone. Check the Wi-Fi, Mac server and Artha’s Local Network permission."
+    case URLError.appTransportSecurityRequiresSecureConnection:
+      return "iOS blocked this connection. Use the current Artha build and the private Wi-Fi IP printed by the launcher, or trusted HTTPS."
+    case URLError.userAuthenticationRequired:
+      return "The response could not be authenticated. Verify the Mac address and pairing code before retrying."
+    default:
+      let detail = error as NSError
+      return "Sync failed (\(detail.domain) \(detail.code)). Check the server and retry."
+    }
+  }
+
+  // No host names, alternate numeric spellings or public addresses over HTTP.
+  static func privateIPv4(_ host: String) -> Bool {
+    #if os(macOS) || targetEnvironment(simulator)
+      if host == "127.0.0.1" { return true }
+    #endif
+    let parts = host.components(separatedBy: ".")
+    let bytes = parts.compactMap { UInt8($0) }
+    guard bytes.count == 4, bytes.map({ String($0) }) == parts else { return false }
+    return bytes[0] == 10 || (bytes[0] == 172 && (16...31).contains(bytes[1]))
+      || (bytes[0] == 192 && bytes[1] == 168)
+  }
+
   init(_ address: String, _ key: Data) throws {
-    guard let url = URL(string: address.clean), url.scheme?.lowercased() == "https",
-      url.host != nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
-      url.path.isEmpty || url.path == "/", key.count == 32
+    let address = address.clean.contains("://") ? address.clean : "http://" + address.clean
+    guard let url = URL(string: address.clean), let host = url.host, !host.isEmpty,
+      url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
+      url.path.isEmpty || url.path == "/", key.count == 32,
+      url.port.map({ (1...65535).contains($0) }) ?? true
     else { throw URLError(.badURL) }
-    endpoint = url.appending(path: "vault")
+    let http = url.scheme?.lowercased() == "http"
+    if http {
+      let origin = "http://" + host + (url.port.map { ":\($0)" } ?? "")
+      guard Self.privateIPv4(host), [origin, origin + "/"].contains(address.clean.lowercased())
+      else { throw URLError(.badURL) }
+    } else if url.scheme?.lowercased() != "https" {
+      throw URLError(.badURL)
+    }
+    endpoint = url
     self.key = key
   }
-  func request(_ version: Int, upload: Ledger? = nil) async throws -> (Int, Data, Bool) {
+
+  // Authenticate the exact body, operation and revision. Each response is
+  // bound to one request, including empty acknowledgements and backup status.
+  private func signature(_ fields: [String], _ body: Data) -> HMAC<SHA256> {
+    let signing = HKDF<SHA256>.deriveKey(
+      inputKeyMaterial: SymmetricKey(data: key),
+      info: Data("Artha phone v1".utf8), outputByteCount: 32)
+    var mac = HMAC<SHA256>(key: signing)
+    mac.update(data: Data((fields.joined(separator: "\n") + "\n").utf8))
+    mac.update(data: body)
+    return mac
+  }
+
+  func request(_ version: Int, upload: Ledger? = nil, pairing: Bool = false) async throws -> (
+    Int, Data, Bool
+  ) {
+    let signed = pairing || endpoint.scheme?.lowercased() == "http"
     var req = URLRequest(
-      url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-    req.setValue(
-      Data(SHA256.hash(data: key)).base64EncodedString(), forHTTPHeaderField: "X-Artha-Vault")
-    if version > 0 { req.setValue(String(version), forHTTPHeaderField: "X-Artha-Version") }
+      url: endpoint.appending(path: signed ? "phone" : "vault"),
+      cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
     if let upload {
       req.httpMethod = "PUT"
       req.httpBody = try JSONEncoder().encode(Vault(upload, version: version, key: key))
     }
-    let session = URLSession(configuration: .ephemeral)
+    var proof = ""
+    if signed {
+      let nonce = "\(Int(Date().timeIntervalSince1970)):\(UUID().uuidString)"
+      let action = pairing && upload != nil ? "seed" : "sync"
+      proof = Data(
+        signature(
+          ["request", req.httpMethod ?? "GET", action, nonce, String(version)],
+          req.httpBody ?? Data()
+        ).finalize()
+      ).base64EncodedString()
+      req.setValue(nonce, forHTTPHeaderField: "X-Artha-Nonce")
+      req.setValue(action, forHTTPHeaderField: "X-Artha-Action")
+      req.setValue(proof, forHTTPHeaderField: "X-Artha-Signature")
+    } else {
+      req.setValue(
+        Data(SHA256.hash(data: key)).base64EncodedString(), forHTTPHeaderField: "X-Artha-Vault")
+    }
+    req.setValue(String(version), forHTTPHeaderField: "X-Artha-Version")
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.httpShouldSetCookies = false
+    if endpoint.scheme?.lowercased() == "http" { configuration.allowsCellularAccess = false }
+    let session = URLSession(configuration: configuration)
     defer { session.finishTasksAndInvalidate() }
     let (data, res) = try await session.data(for: req, delegate: NoRedirect())
     guard let response = res as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-    return (
-      response.statusCode, data, response.value(forHTTPHeaderField: "X-Artha-Backup") == "failed"
-    )
+    let warning = response.value(forHTTPHeaderField: "X-Artha-Backup") ?? ""
+    if signed {
+      if response.statusCode == 403 { throw PairingError.rejected }
+      if response.statusCode == 404 { throw PairingError.wrongServer }
+      let expected = signature(["response", proof, String(response.statusCode), warning], data)
+        .finalize()
+      guard let header = response.value(forHTTPHeaderField: "X-Artha-Signature"),
+        let actual = Data(base64Encoded: header), expected == actual
+      else { throw URLError(.userAuthenticationRequired) }
+    }
+    return (response.statusCode, data, warning == "failed")
+  }
+
+  func preview() async throws -> (version: Int, count: Int) {
+    let (status, data, _) = try await request(0, pairing: true)
+    if status == 204 { return (0, 0) }
+    guard status == 200 else { throw URLError(.badServerResponse) }
+    do {
+      let vault = try JSONDecoder().decode(Vault.self, from: data)
+      return (vault.version, try vault.open(key).rows.count)
+    } catch { throw PairingError.unreadableLedger }
   }
 }
 
@@ -96,6 +211,37 @@ struct Mac {
         status = "On this iPhone"
         conflict = false
       } catch { self.error = "Couldn’t disconnect." }
+    }
+    // Only replace the Mac revision the user actually reviewed. Never
+    // install the preview on the phone, even if an upload fails.
+    func seedMac(_ mac: Mac, version: Int) async {
+      guard state.pair == nil, !busy, !demo, !locked, ready, modal == nil else { return }
+      busy = true
+      defer { busy = false }
+      let base = revision
+      var pair = Pair(
+        server: mac.endpoint.absoluteString, keyID: UUID().uuidString, version: version + 1)
+      do {
+        try KeyStore.put(pair.keyID, mac.key)
+        let (result, _, warning) = try await mac.request(version, upload: db, pairing: true)
+        guard result == 204 else {
+          KeyStore.remove(pair.keyID)
+          error =
+            result == 409
+            ? "Mac records changed. Review the latest copy before trying again."
+            : "The Mac could not back up or save your ledger. Your iPhone records are unchanged."
+          return
+        }
+        pair.dirty = revision != base
+        try persist(Snapshot(ledger: db, pair: pair))
+        conflict = false
+        status = pair.dirty ? "Saved locally · Pending" : "Synced with Mac"
+        if warning { error = "Mac saved the ledger but its automatic backup failed." }
+      } catch {
+        KeyStore.remove(pair.keyID)
+        self.error =
+          "Couldn’t confirm pairing. Your iPhone records were kept. Check the Mac before retrying."
+      }
     }
     // The local snapshot stores the base version and dirty bit atomically with the ledger.
     // An in-flight request must never replace a newer edit or a different workspace.
@@ -111,12 +257,12 @@ struct Mac {
       do {
         let key: Data
         if let join {
-          guard let raw = Data(base64Encoded: join.1.clean) else { throw URLError(.badURL) }
-          key = raw
+          key = try Mac.pairingKey(join.1)
         } else {
           key = try KeyStore.get(pair.keyID)
         }
         let mac = try Mac(pair.server, key)
+        pair.server = mac.endpoint.absoluteString
         let (code, data, _) = try await mac.request(replace ? 0 : pair.version)
         guard revision == base, !locked, modal == nil else { return }
         if code == 200 {
@@ -164,8 +310,7 @@ struct Mac {
           state.pair == nil
           ? "On this iPhone" : pair.dirty ? "Offline · Pending" : "Offline · Local copy"
         if manual || replace {
-          self.error =
-            "Couldn’t sync. Check the trusted HTTPS address, Mac server and pairing code. Your iPhone copy was kept."
+          self.error = Mac.guidance(error) + " Your iPhone copy was kept."
         }
       }
     }

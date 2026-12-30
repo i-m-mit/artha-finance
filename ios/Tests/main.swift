@@ -35,6 +35,15 @@ precondition(saved.balance(cash, through: "2026-12") == 1750)
 precondition(saved.total(.expense, in: "2026-12") == 1250)
 precondition(saved.total(.income, in: "2026-12") == 0)
 precondition(saved.entries(in: "2026-12").map(\.name) == ["Lunch", "ATM"])
+var activity = saved
+activity.rows.append(
+  Entry(name: "Refund", amount: 500, type: .income, account: cash.id, cat: "Refunds",
+    date: "2026-12-02"))
+let days = ActivityDay.grouped(activity.results(Filters(all: true), "2026-12"))
+precondition(days.map(\.id) == ["2026-12-02", "2026-12-01", "2026-11-30"])
+precondition(days.map(\.net) == [-750, 0, 10000])
+precondition(days[0].entries.map(\.name) == ["Refund", "Lunch"])
+precondition(ActivityDay.grouped(activity.results(Filters(q: "Lunch"), "2026-12")).first?.net == -1250)
 try Data("broken".utf8).write(to: file.url)
 do {
   _ = try file.load()
@@ -92,4 +101,48 @@ if CommandLine.arguments.count == 3 {
   let result = try Vault(web, version: payload.version, key: key)
   try JSONEncoder().encode(result).write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
   print("Read encrypted web ledger")
+}
+
+let testKey = Data(0..<32)
+let pasted = try Mac.pairingKey(" \n" + testKey.base64EncodedString().dropLast() + " ")
+precondition(pasted == testKey && (try? Mac.pairingKey("short")) == nil)
+let lan = try Mac("192.168.1.2:4174", pasted)
+precondition(lan.endpoint.absoluteString == "http://192.168.1.2:4174")
+precondition(Mac.guidance(URLError(.notConnectedToInternet)).contains("Local Network"))
+for address in [
+  "http://192.168.0.1:4174", "http://10.0.0.2", "http://172.31.2.1/", "https://mac.local:4443",
+] {
+  _ = try Mac(address, testKey)
+}
+for address in [
+  "http://example.com", "http://8.8.8.8", "http://172.32.1.1", "http://172.15.0.1",
+  "http://192.168.1.3@other.com", "http://10.0.0.1/vault", "http://10.1.1.1?x",
+  "http://10.01.0.1", "http://[::1]", "http://169.254.1.10", "http://10.2.3.4:99999",
+] {
+  precondition((try? Mac(address, testKey)) == nil, address)
+}
+if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--phone-test" {
+  let origin = CommandLine.arguments[2]
+  let key = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[3]))
+  let mac = try Mac(origin, key)
+  let summary = try await mac.preview()
+  precondition(summary.version == 1 && summary.count == 0)
+  let (seeded, _, warning) = try await mac.request(summary.version, upload: saved, pairing: true)
+  precondition(seeded == 204 && !warning)
+  let (stale, _, _) = try await mac.request(1, upload: saved, pairing: true)
+  precondition(stale == 409)
+  let (unchanged, _, _) = try await mac.request(2)
+  precondition(unchanged == 304)
+  let (code, bytes, _) = try await mac.request(0)
+  let restored = try JSONDecoder().decode(Vault.self, from: bytes).open(key)
+  precondition(code == 200 && restored.rows.count == 3)
+  var edited = restored
+  edited.rows[0].name = "Phone edit"
+  let (uploaded, _, _) = try await mac.request(2, upload: edited)
+  precondition(uploaded == 204)
+  do {
+    _ = try await Mac(origin, Data(repeating: 0, count: 32)).preview()
+    fatalError("Incorrect pairing key accepted")
+  } catch Mac.PairingError.rejected {}
+  print("Native HTTP sync checks passed")
 }

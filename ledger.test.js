@@ -2,6 +2,18 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const L = require('./dist/ledger.js')
 
+test('daily activity preserves filtered order and nets only income and expenses',()=>{
+  const refund={date:'2026-12-02',type:'Income',amount:500}
+  const lunch={date:refund.date,type:'Expense',amount:1250}
+  const transfer={date:'2026-12-01',type:'Transfer',amount:3000}
+  assert.deepEqual(L.activityDays([refund,lunch,transfer]),[
+    {date:refund.date,rows:[refund,lunch],net:-750},
+    {date:transfer.date,rows:[transfer],net:0}
+  ])
+  assert.equal(L.activityDays([lunch])[0].net,-1250)
+  assert.deepEqual(L.activityDays([]),[])
+})
+
 test('year rollover and month boundaries',()=>{
   assert.equal(L.shift('2026-01',-1),'2025-12')
   assert.equal(L.shift('2025-12',2),'2026-02')

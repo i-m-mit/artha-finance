@@ -55,14 +55,28 @@ struct Activity: View {
             ].filter { !$0.isEmpty }.joined(separator: " · ")
         ) { s.filter = Filters() }
       }
-      Section {
-        ForEach(list) { r in Row(r: r) }
-        if list.isEmpty { Text("No matching transactions").foregroundStyle(.secondary) }
-      } header: {
-        HStack {
-          Text("\(list.count) transactions")
-          Spacer()
-          Button("CSV", systemImage: "square.and.arrow.up") { export = true }
+      HStack {
+        Text("\(list.count) transactions").foregroundStyle(.secondary)
+        Spacer()
+        Button("CSV", systemImage: "square.and.arrow.up") { export = true }
+          .buttonStyle(.borderless)
+      }.font(.subheadline)
+      if list.isEmpty { Text("No matching transactions").foregroundStyle(.secondary) }
+      ForEach(ActivityDay.grouped(list)) { day in
+        Section {
+          HStack {
+            if let date = dayDate(day.id) {
+              Text(date, format: s.filter.all
+                ? .dateTime.day().month(.wide).year() : .dateTime.day().month(.wide))
+            } else {
+              Text(day.id)
+            }
+            Spacer()
+            Text(s.money(day.net)).foregroundStyle(.secondary).monospacedDigit()
+              .accessibilityLabel("Net \(s.money(day.net))")
+              .accessibilityIdentifier("activityNet-\(day.id)")
+          }.font(.headline).listRowSeparator(.hidden)
+          ForEach(day.entries) { r in Row(r: r, showDate: false) }
         }
       }
     }.listSectionSpacing(12)

@@ -191,20 +191,24 @@ function rows(){
 function table(recent=false){
   const list=recent?rows().slice(0,5):rows()
   if(!list.length)return '<div class="empty">No transactions to show.</div>'
-  return `<div class="row labels"><span>Transaction</span><span>Category</span><span>Account</span><span>Date</span><span>Amount</span><span></span></div>`+
-    list.map(r=>{
-      const tags=tagsFor(r).map(tag=>btn('hashtag','#'+esc(tag),'hashtag',tag)).join('')
-      const account=esc(accountName(r.account))+(r.to?' → '+esc(accountName(r.to)):'')
-      const category=categoryBadge(r.cat)
-      const edit=btn('transaction',esc(r.name),'editRow',r.id,'Edit '+r.name)
-      return `<div class="row entry">
-        <span class="merchant">${badge(category)}<span>${edit}${tags?'<span class="hashtags">'+tags+'</span>':''}</span></span>
-        <span><small class="tag" style="--ink:var(--${category[1]});--fill:${categoryColor(r.cat)}">${esc(r.cat)}</small></span>
-        <span>${account}</span>
-        <span>${new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}<span class="compactMeta"> · ${esc(r.cat)} · ${account}</span></span>
-        <b class="${r.type==='Income'?'positive':''}">${r.type==='Expense'?'−':r.type==='Income'?'+':''}${money(r.amount,2)}</b>${icon('next',16)}
-      </div>`
-    }).join('')
+  function entryRow(r){
+    const tags=tagsFor(r).map(tag=>btn('hashtag','#'+esc(tag),'hashtag',tag)).join('')
+    const account=esc(accountName(r.account))+(r.to?' → '+esc(accountName(r.to)):'')
+    const category=categoryBadge(r.cat)
+    const edit=btn('transaction',esc(r.name),'editRow',r.id,'Edit '+r.name)
+    return `<div class="row entry">
+      <span class="merchant">${badge(category)}<span>${edit}${tags?'<span class="hashtags">'+tags+'</span>':''}</span></span>
+      <span><small class="tag" style="--ink:var(--${category[1]});--fill:${categoryColor(r.cat)}">${esc(r.cat)}</small></span>
+      <span>${account}</span>
+      <span>${recent?new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''}<span class="compactMeta">${recent?' · ':''}${esc(r.cat)} · ${account}</span></span>
+      <b class="${r.type==='Income'?'positive':''}">${r.type==='Expense'?'−':r.type==='Income'?'+':''}${money(r.amount,2)}</b>${icon('next',16)}
+    </div>`
+  }
+  if(recent)return '<div class="row labels"><span>Transaction</span><span>Category</span><span>Account</span><span>Date</span><span>Amount</span><span></span></div>'+list.map(entryRow).join('')
+  const format=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:filters.all?'numeric':undefined})
+  return Ledger.activityDays(list).map(day=>
+    `<section class="activityDay"><h2>${format.format(new Date(day.date+'T12:00:00'))}<span>${money(day.net)}</span></h2>${day.rows.map(entryRow).join('')}</section>`
+  ).join('')
 }
 const accountOptions=()=>db.accounts.map(a=>[a.id,a.name])
 const filter=(key,label,values)=>`<select aria-label="${label}" data-filter="${key}">${options([['',label],...values],filters[key])}</select>`
@@ -216,7 +220,7 @@ function transactions(){
   ${filter('account','All accounts',accountOptions())}
   ${filter('tag','All hashtags',tags.map(t=>[t,'#'+t]))}
   <label class="check"><input id="all" type="checkbox" ${filters.all?'checked':''}>All dates</label>
-  ${btn('export',icon('download')+' CSV','border')}</div><div id="results">${table()}</div></section>`
+  ${btn('export',icon('download')+' CSV','border')}</div></section><div id="results">${table()}</div>`
 }
 function accounts(){
   return `<section><div class="heading"><h2>Total balance · ${money(totalBalance(db,month),2)}</h2>${btn('account',icon('plus')+'Add account','border')}</div>
@@ -337,6 +341,7 @@ function settings(){
   const demo=mode==='demo'
   const form=modal('Settings',`<div class="mode"><b>${demo?'Demo':'Personal'} workspace</b><p>${demo?'Explore with sample data. Switch to personal to track your own finances separately.':'Check the SQLite status on your dashboard. Export a backup regularly.'}</p>${btn('switch',demo?'Switch to personal':'Explore demo','primary')}</div>
     ${preferences()}
+    ${!demo&&onMac&&state?.code?btn('pairingCode','Show pairing code','border'):''}
     ${select('Display currency','currency',Object.entries(currencies).map(([k,v])=>[k,k+' ('+v+')']),db.currency)}
     <p>Changes the currency label without converting amounts.</p>
     <div class="pair">${btn('backup','Export backup','border')}${btn('restore','Restore backup','border')}</div><input hidden id="file" type="file" accept=".json">`,'Save settings')
@@ -391,6 +396,7 @@ document.addEventListener('click',e=>{
     case 'restore':$('#file').click();break
     case 'export':csv();break
     case 'settings':settings();break
+    case 'pairingCode':showPairingCode();break
     case 'details':details();break
     case 'account':account(id);break
     case 'transaction':transaction(id);break

@@ -20,7 +20,7 @@ function privacy(){
   if(!crypto.subtle)return modal('App lock','<p>Open Artha over HTTPS or on localhost to set a PIN.</p>')
   const current=JSON.parse(storage.getItem(lockKey))
   const pin=field(current?'Current PIN':'Choose a PIN','pin','','type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" placeholder="6–12 digits" required')
-  const form=modal('App lock','<p>Locks the screen on this device when you leave Artha. This is a privacy screen, not encryption. Keep a backup and remember your PIN.</p>'+pin+
+  const form=modal('App lock','<p>Locks on launch or after one minute away. This is a privacy screen, not encryption. Keep a backup and remember your PIN.</p>'+pin+
     (current?btn('lock','Lock now','border'):field('Confirm PIN','repeat','','type="password" inputmode="numeric" required')+
       (window.PublicKeyCredential?'<label class="check"><input name="bio" type="checkbox">Also use a passkey (Face ID where available)</label>':'')),current?'Disable lock':'Enable lock')
   bind(form,async v=>{
@@ -50,24 +50,32 @@ function lock(){
   if(!config||locked||authenticating)return
   locked=true
   document.body.classList.add('locked')
-  dialog.innerHTML='<form><h2>Artha is locked</h2><label>PIN<input name="pin" type="password" inputmode="numeric" required></label><button class="primary">Unlock</button>'+(config.credential?'<button type="button" class="border" id="bio">Use passkey</button>':'')+'<div role="alert"></div></form>'
-  dialog.oncancel=e=>e.preventDefault()
-  if(!dialog.open)dialog.showModal()
+  // Stack above the editor instead of replacing its form and unsaved values.
+  const screen=document.createElement('dialog')
+  screen.className='lockScreen'
+  screen.innerHTML='<form><h2>Artha is locked</h2><label>PIN<input name="pin" type="password" inputmode="numeric" required></label><button class="primary">Unlock</button>'+(config.credential?'<button type="button" class="border" id="bio">Use passkey</button>':'')+'<div role="alert"></div></form>'
+  screen.oncancel=e=>e.preventDefault()
+  document.body.append(screen)
+  screen.showModal()
+  const message=screen.querySelector('[role=alert]')
   function unlock(){
-    locked=false;dialog.oncancel=null;dialog.close()
+    if(!screen.isConnected)return
+    locked=false
     document.body.classList.remove('locked')
-    db=load();render();refresh()
+    screen.close();screen.remove()
+    refresh()
   }
-  bind($('form'),async v=>{
+  bind(screen.querySelector('form'),async v=>{
     if(await pinHash(v.pin,config.salt)===config.hash)unlock()
-    else error('Incorrect PIN.')
+    else message.textContent='Incorrect PIN.'
   })
-  if($('#bio'))$('#bio').onclick=async()=>{
+  const biometric=screen.querySelector('#bio')
+  if(biometric)biometric.onclick=async()=>{
     authenticating=true
     try{
       const cred=await navigator.credentials.get({publicKey:{challenge:bytes(32),allowCredentials:[{type:'public-key',id:decode(config.credential)}],userVerification:'required'}})
       if(base64(cred.rawId)===config.credential)unlock()
-    }catch{error('Passkey unavailable. Use your PIN.')}
+    }catch{message.textContent='Passkey unavailable. Use your PIN.'}
     finally{authenticating=false}
   }
 }
@@ -120,8 +128,12 @@ function stateLabel(){
 async function reloadCache(){
   if(mode!=='personal'||locked||saving||syncing||dialog.open)return
   const latest=await cached()
-  if(!latest||latest.revision===state?.revision||dialog.open||mode!=='personal'||saving||syncing)return
-  state=latest;db=load();filters={};showStatus(stateLabel());render()
+  if(!latest||locked||dialog.open||mode!=='personal'||saving||syncing)return
+  if(latest.revision!==state?.revision){
+    state=latest
+    showStatus(stateLabel())
+  }
+  if(latest.body!==snapshot){db=load();render()}
 }
 if(updates)updates.onmessage=reloadCache
 async function openPersonal(){
@@ -156,18 +168,23 @@ async function savePersonal(message){
   }
   synchronize()
 }
+function showPairingCode(){
+  if(locked||mode!=='personal'||!state?.code)return
+  prompt('Keep this code private. Anyone with it can access your ledger.',state.code)
+}
 function syncPanel(){
   const connected=state?.code&&mode==='personal'
   modal('Sync & backups',`<p>Export a private, unencrypted JSON copy to Files or iCloud Drive.</p>
     ${btn('backup','Export backup','border')}
     ${navigator.share?'<button class="border" type="button" id="share">Share backup</button>':''}
     <h3>SQLite on Mac</h3>
-    ${mode!=='personal'?'<p>Switch to personal to use SQLite. Demo records stay in this browser.</p>':
-      !crypto.subtle?'<p>Local preview only. Open the HTTPS server to pair this phone with SQLite.</p>':
+    ${!crypto.subtle?'<p>This browser is in preview mode. On your Mac, open http://127.0.0.1:'+esc(location.port||'80')+' in the Personal workspace. Click the SQLite status under Overview to show the pairing code.</p>':
+      mode!=='personal'?'<p>Demo has no pairing code. Switch to Personal, then click the SQLite status under Overview to pair your iPhone.</p>'+btn('switch','Switch to personal','primary'):
       `<p id="syncState">${esc(status)}</p>
       ${connected||onMac?'<button class="primary" id="now" type="button">Sync now</button>':''}
-      ${connected?'<p>Keep your pairing code secret. Use it on your other device over HTTPS.</p><button class="border" id="showCode" type="button">Show pairing code</button>':
-      !onMac?'<label>Pairing code from Mac<input id="join" autocomplete="off" spellcheck="false"></label><button type="button" class="border" id="connect">Connect</button>':''}
+      ${connected?'<p>Keep this code private. Use trusted HTTPS, or the native iPhone app with the Mac launcher’s iPhone sync URL on trusted Wi-Fi.</p><button class="border" id="showCode" type="button">Show pairing code</button>':
+      !onMac?'<label>Pairing code from Mac<input id="join" autocomplete="off" spellcheck="false"></label><button type="button" class="border" id="connect">Connect</button>':
+      '<p>Choose Sync now to connect to SQLite and enable Show pairing code. If the connection fails, check that the Mac server is running.</p><button class="border" type="button" disabled>Show pairing code</button>'}
       ${connected&&!onMac?'<button class="danger" type="button" id="stop">Disconnect this device</button>':''}`}`)
   if($('#share'))$('#share').onclick=async()=>{
     const file=new File([JSON.stringify(db)],'artha-'+today()+'.json',{type:'application/json'})
@@ -175,7 +192,7 @@ function syncPanel(){
   }
   if($('#connect'))$('#connect').onclick=()=>synchronize('join',$('#join').value.trim())
   if($('#now'))$('#now').onclick=()=>synchronize('manual')
-  if($('#showCode'))$('#showCode').onclick=()=>prompt('Keep this code private. Anyone with it can access your ledger.',state.code)
+  if($('#showCode'))$('#showCode').onclick=showPairingCode
   if($('#stop'))$('#stop').onclick=async()=>{
     if(!syncing&&confirm('Stop syncing and keep the local copy?')){
       await commit(state,{code:'',version:0,dirty:true,conflict:false})
@@ -250,7 +267,7 @@ async function synchronize(action='auto',code=''){
     }
     if(storage.getItem(syncKey)&&JSON.parse(storage.getItem(syncKey)).code===code)storage.removeItem(syncKey)
     if(mode!=='personal'||locked)return
-    if(body!==snapshot){db=load();filters={};render()}
+    if(body!==snapshot){db=load();if(action!=='auto')filters={};render()}
     showStatus(stateLabel())
     if(action!=='auto'&&dialog.open)syncPanel()
   }catch(e){
@@ -281,8 +298,25 @@ async function refresh(){
   post()
 }
 document.documentElement.classList.toggle('dark',storage.getItem(storagePrefix+'.theme')==='dark')
-document.addEventListener('visibilitychange',()=>document.hidden?lock():refresh())
-window.addEventListener('pagehide',lock)
+let awaySince=null
+function leave(){
+  if(!storage.getItem(lockKey)||awaySince!==null)return
+  awaySince=Date.now()
+  document.body.classList.add('away')
+}
+function resume(){
+  if(document.hidden)return
+  if(awaySince!==null){
+    const elapsed=Date.now()-awaySince
+    awaySince=null
+    document.body.classList.remove('away')
+    if(elapsed>=60000||elapsed<0)lock()
+  }
+  refresh()
+}
+document.addEventListener('visibilitychange',()=>document.hidden?leave():resume())
+window.addEventListener('pagehide',leave)
+window.addEventListener('pageshow',event=>{if(event.persisted)resume()})
 window.addEventListener('online',refresh)
 setInterval(refresh,30000)
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notify('Offline setup unavailable'))

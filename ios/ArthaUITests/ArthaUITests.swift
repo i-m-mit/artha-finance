@@ -2,6 +2,64 @@ import XCTest
 
 final class ArthaUITests: XCTestCase {
   @MainActor
+  func testQuickSwitchKeepsActivityDraft() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-testLedger", UUID().uuidString, "-locked", "YES"]
+    app.launch()
+    app.buttons["Activity"].tap()
+    app.buttons["Add transaction"].tap()
+    let description = app.textFields["Description"]
+    description.tap()
+    description.typeText("Groceries")
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    XCTAssertTrue(description.waitForExistence(timeout: 5))
+    XCTAssertTrue(description.isHittable)
+    XCTAssertEqual(description.value as? String, "Groceries")
+    XCTAssertFalse(app.buttons["Unlock"].exists)
+  }
+
+  @MainActor
+  func testPhoneFirstPairing() throws {
+    let env = ProcessInfo.processInfo.environment
+    guard let origin = env["ARTHA_TEST_URL"], origin.hasPrefix("http://127.0.0.1:"),
+      let code = env["ARTHA_TEST_CODE"]
+    else { throw XCTSkip("Requires a disposable loopback server") }
+    let app = XCUIApplication()
+    app.launchArguments = ["-testLedger", UUID().uuidString]
+    app.launch()
+    func tap(_ label: String) {
+      let button = app.buttons[label].firstMatch
+      if !button.waitForExistence(timeout: 1) || !button.isHittable { app.swipeUp() }
+      XCTAssertTrue(button.waitForExistence(timeout: 8), label)
+      button.tap()
+    }
+    func fill(_ field: XCUIElement, _ value: String) {
+      field.tap()
+      field.typeText(value)
+    }
+    tap("Add transaction")
+    fill(app.textFields["Description"], "Phone purchase")
+    fill(app.textFields["Amount (₹)"], "123")
+    tap("Save")
+    tap("More")
+    tap("On this iPhone")
+    fill(app.textFields.firstMatch, origin)
+    fill(app.secureTextFields["Pairing code"], code)
+    tap("Use iPhone records")
+    tap("Back up Mac and use iPhone")
+    XCTAssertTrue(app.staticTexts["Synced with Mac"].waitForExistence(timeout: 10))
+    app.terminate()
+    app.launch()
+    XCTAssertTrue(app.descendants(matching: .any)["entry-Phone purchase"].firstMatch.waitForExistence(timeout: 5))
+    tap("More")
+    tap("Synced with Mac")
+    tap("Disconnect")
+    tap("Disconnect")
+    XCTAssertTrue(app.buttons["Use iPhone records"].waitForExistence(timeout: 5))
+  }
+
+  @MainActor
   func testDemoScreens() {
     let app = XCUIApplication()
     app.launchArguments = ["-testLedger", UUID().uuidString]
@@ -102,6 +160,10 @@ final class ArthaUITests: XCTestCase {
     XCTAssertTrue(app.staticTexts["83%"].waitForExistence(timeout: 6))
     tap("Activity")
     expect("entry-Lunch")
+    let dailyNet = app.staticTexts.matching(
+      NSPredicate(format: "identifier BEGINSWITH 'activityNet-'")).firstMatch
+    XCTAssertEqual(dailyNet.label, "Net " + Decimal(string: "-125.50")!.formatted(
+      .currency(code: "INR").locale(Locale(identifier: "en_IN"))))
     tap("entry-Lunch")
     XCTAssertTrue(app.textFields["Description"].waitForExistence(timeout: 5))
     tap("Cancel")

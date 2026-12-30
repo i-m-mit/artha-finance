@@ -96,7 +96,7 @@ Select the **Artha** scheme, choose an iPhone simulator and press **⌘R**. Open
 ### Move your ledger between devices
 
 - **One-time transfer** — Export a JSON backup from the web app’s **Settings**, transfer it privately and choose **More → Restore backup** on iPhone. Restore replaces the selected ledger. CSV is for reports only.
-- **Ongoing sync** — Follow the [trusted HTTPS setup](docs/guide.md#pairing-an-iphone-with-the-mac-database) and [native pairing steps](ios/README.md#backups-and-pairing). Initial pairing loads the Mac ledger onto the phone. Export any existing phone records first. If both devices change offline, sync pauses for review.
+- **Ongoing sync** — Use [native iPhone sync on trusted Wi-Fi or HTTPS](docs/guide.md#pairing-an-iphone-with-the-mac-database). Export pending edits first. Choose **Use iPhone records** to back up and replace the Mac ledger, or **Use Mac records** to replace the phone ledger. Pairing does not merge. If both devices change offline, sync pauses for review.
 
 ## Privacy and backups
 

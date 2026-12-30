@@ -160,12 +160,11 @@ extension Ledger {
 struct Root: View {
   @StateObject private var s = Store()
   @Environment(\.scenePhase) var phase
+  @State private var awaySince: ContinuousClock.Instant?
   @AppStorage("appearance") var appearance = "System"
   var body: some View {
-    Group {
-      if s.locked {
-        Unlock()
-      } else if s.ready {
+    ZStack {
+      if s.ready {
         TabView(selection: $s.page) {
           ForEach(Page.allCases, id: \.self) { page in
             NavigationStack {
@@ -217,6 +216,11 @@ struct Root: View {
         Button("Open ledger") { s.open(false) }
       }
     }
+    .background {
+      if s.locked || awaySince != nil {
+        PrivacyWindow(store: s, locked: s.locked)
+      }
+    }
     .environmentObject(s)
     .tint(Palette.accent)
     .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
@@ -230,6 +234,7 @@ struct Root: View {
       Text(s.error)
     }
     .onAppear {
+      guard !s.ready else { return }
       if s.testID == nil {
         s.masked = UserDefaults.standard.bool(forKey: "masked")
         s.locked = Lock.enabled
@@ -237,11 +242,16 @@ struct Root: View {
       s.open(s.testID == nil && UserDefaults.standard.bool(forKey: "demo"))
     }
     .onChange(of: phase) { _, new in
-      if new == .background && Lock.enabled && s.testID == nil {
-        s.locked = true
-        s.modal = nil
+      if new == .background && Lock.enabled && !s.locked && awaySince == nil {
+        awaySince = .now
       }
-      if new == .active { s.refresh() }
+      if new == .active {
+        if let awaySince, awaySince.duration(to: .now) >= .seconds(60), Lock.enabled {
+          s.locked = true
+        }
+        awaySince = nil
+        s.refresh()
+      }
     }
     .task {
       while !Task.isCancelled {
@@ -434,6 +444,7 @@ struct Home: View {
 struct Row: View {
   @EnvironmentObject var s: Store
   let r: Entry
+  var showDate = true
   var body: some View {
     VStack(alignment: .leading) {
       Button {
@@ -451,7 +462,7 @@ struct Row: View {
                   r.type == .income ? Palette.income : Color.primary)
             }
             Text(
-              [r.date, r.cat, s.db.name(r.account) + (r.to == nil ? "" : " → " + s.db.name(r.to))]
+              ((showDate ? [r.date] : []) + [r.cat, s.db.name(r.account) + (r.to == nil ? "" : " → " + s.db.name(r.to))])
                 .joined(separator: " · ")
             ).font(.caption).foregroundStyle(.secondary)
 

@@ -43,3 +43,51 @@ try {
   assert.deepEqual(next.loans,db.loans)
   console.log('Encrypted browser → Swift → browser round trip passed')
 } finally {rmSync(folder,{recursive:true,force:true})}
+
+// Exercise the actual Swift URLSession client against an isolated loopback
+// server. Never start a LAN listener or consult the user's personal key.
+const {spawn,execFile}=await import('node:child_process')
+const {promisify}=await import('node:util')
+const {once}=await import('node:events')
+const {createInterface}=await import('node:readline')
+const {readdirSync,copyFileSync}=await import('node:fs')
+const temp=mkdtempSync(join(tmpdir(),'artha-phone-'))
+const server=spawn(process.execPath,['server.mjs'],{env:{
+  PATH:process.env.PATH,HOST:'127.0.0.1',PORT:'0',ARTHA_VAULT_DIR:temp,ARTHA_PHONE_HTTP:'1'
+},stdio:['ignore','pipe','inherit']})
+try {
+  const lines=createInterface({input:server.stdout})
+  let origin
+  for await(const line of lines){
+    if(line.startsWith('http://127.0.0.1:')){origin=line;break}
+  }
+  assert.ok(origin)
+  const store=await openStore(temp)
+  const secret=Buffer.from(await store.localKey(),'base64')
+  const id=Buffer.from(await webcrypto.subtle.digest('SHA-256',secret)).toString('base64')
+  const aes=await webcrypto.subtle.importKey('raw',secret,'AES-GCM',false,['encrypt','decrypt'])
+  const iv=webcrypto.getRandomValues(new Uint8Array(12))
+  const body=await webcrypto.subtle.encrypt({name:'AES-GCM',iv},aes,Buffer.from(JSON.stringify(Planner.upgrade(Ledger.blank()))))
+  assert.ok(await store.write(id,{version:0,iv:Buffer.from(iv).toString('base64'),data:Buffer.from(body).toString('base64')}))
+  const path=join(temp,'test-key')
+  writeFileSync(path,secret,{mode:0o600})
+  const {stdout}=await promisify(execFile)(process.argv[2],['--phone-test',origin,path],{timeout:45000})
+  assert.match(stdout,/Native HTTP sync checks passed/)
+  const result=await store.read(id)
+  assert.equal(result.version,3)
+  const plain=await webcrypto.subtle.decrypt({name:'AES-GCM',iv:Buffer.from(result.iv,'base64')},aes,Buffer.from(result.data,'base64'))
+  assert.equal(validate(JSON.parse(Buffer.from(plain))).rows[0].name,'Phone edit')
+  const backups=readdirSync(temp).filter(name=>name.includes('.before-phone-'))
+  assert.equal(backups.length,1)
+  const recovered=await openStore(join(temp,'recovered'))
+  copyFileSync(join(temp,backups[0]),recovered.file)
+  assert.equal((await recovered.read(id)).version,1)
+  console.log('Native phone-first pairing, pre-pair backup, two-way sync and stale-write checks passed')
+}finally{
+  if(server.exitCode===null&&server.signalCode===null){
+    const closed=once(server,'close')
+    server.kill()
+    await closed
+  }
+  rmSync(temp,{recursive:true,force:true})
+}
