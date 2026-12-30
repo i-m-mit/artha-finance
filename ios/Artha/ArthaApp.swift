@@ -24,6 +24,7 @@ enum FormKind {
   case account(Account?)
   case entry(Entry?, Schedule?, Bool)
   case newSubscription
+  case payment(UPIDraft)
   case budget(String, Bool)
   case label(Kind?, String)
   case view(SavedView?)
@@ -55,6 +56,26 @@ extension Date {
   @Published var conflict = false
   @Published var locked = false
   @Published var annual = false
+  @Published var payments: [UPIDraft] = []
+  private var offeredPayments = Set<String>()
+  func checkPayments() {
+    guard ready, !locked, testID == nil else { return }
+    do {
+      payments = try UPIInbox.pending()
+      guard modal == nil, !demo, db.currency == "INR", error.isEmpty,
+        let draft = payments.first(where: { !offeredPayments.contains($0.id) })
+      else { return }
+      offeredPayments.insert(draft.id)
+      show(.payment(draft))
+    } catch { self.error = error.localizedDescription }
+  }
+  func clearPayment(_ draft: UPIDraft) {
+    do {
+      try UPIInbox.remove(draft)
+      offeredPayments.remove(draft.id)
+      payments.removeAll { $0.id == draft.id }
+    } catch { self.error = error.localizedDescription }
+  }
   var revision = UUID()
   var db: Ledger { state.ledger }
   var key: String { month.key }
@@ -90,6 +111,7 @@ extension Date {
       conflict = false
       if testID == nil { UserDefaults.standard.set(sample, forKey: "demo") }
       refresh()
+      checkPayments()
     } catch { self.error = "Couldn’t open this ledger. The file was left unchanged." }
   }
   func persist(_ next: Snapshot) throws {
@@ -206,6 +228,8 @@ struct Root: View {
               EntryForm(s: s, row: row, schedule: schedule, plan: plan)
             case .newSubscription:
               EntryForm(s: s, row: nil, schedule: nil, plan: true, subscription: true)
+            case .payment(let draft):
+              EntryForm(s: s, row: nil, schedule: nil, plan: false, payment: draft)
             case .account(let account): AccountForm(account: account)
             default: OtherForm(s: s, kind: m.kind)
             }
@@ -253,6 +277,7 @@ struct Root: View {
           s.locked = true
         }
         awaySince = nil
+        s.checkPayments()
         s.refresh()
       }
     }
@@ -429,6 +454,7 @@ struct Home: View {
           }
         }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
       }
+      PaymentInbox()
       Alerts()
       Section("Recent transactions") {
         if entries.isEmpty {

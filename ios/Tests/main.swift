@@ -1,5 +1,22 @@
 import Foundation
 
+let upi = try UPIDraft.parse("Payment successful\nPaid to\nFresh Market\n₹1,250.50\n28 Dec 2026\nUTR: 123456789012")
+precondition(upi.payee == "Fresh Market" && upi.day == "2026-12-28" && Money.parse(upi.amount) == 125050)
+let repeatPayment = try UPIDraft.parse("Paid to: Fresh Market\nINR 1250.50\n28/12/2026\nUPI transaction ID\n123456789012")
+precondition(repeatPayment.id == upi.id && repeatPayment.day == upi.day)
+let ambiguous = try UPIDraft.parse("Payment successful\nTo: Corner Store\nRs. 45\nBalance ₹5,900")
+precondition(ambiguous.amount.isEmpty && ambiguous.day.isEmpty && ambiguous.payee == "Corner Store")
+let splitAmount = try UPIDraft.parse("Sent to Alice\n₹\n1,23,456.78\nDec 5, 2026")
+precondition(splitAmount.day == "2026-12-05" && splitAmount.amount == "123456.78")
+for text in ["Payment pending", "Failed", "Received from Amit", "Refunded", "Payment request"] {
+  do {
+    _ = try UPIDraft.parse(text + "\n₹500\nPaid to Shop")
+    fatalError("Accepted non-expense")
+  } catch UPIDraft.ScanError.notPaid {}
+}
+precondition((try? UPIDraft.parse("Balance ₹12,000")) == nil)
+print("UPI screenshot parsing checks passed")
+
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 defer { try? FileManager.default.removeItem(at: folder) }
 let file = LedgerFile(url: folder.appendingPathComponent("ledger.json"))

@@ -86,6 +86,7 @@ struct Unlock: View {
   @State var blocked = false
   func unlock() {
     s.locked = false
+    s.checkPayments()
     s.refresh()
   }
   var body: some View {

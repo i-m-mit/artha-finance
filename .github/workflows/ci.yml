@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
       - name: Test native ledger
         run: |
-          swiftc ios/Artha/Ledger.swift ios/Artha/Sync.swift ios/Tests/main.swift -o "$RUNNER_TEMP/artha-tests"
+          swiftc ios/Artha/Ledger.swift ios/Artha/Sync.swift ios/Shared/UPIDraft.swift ios/Tests/main.swift -o "$RUNNER_TEMP/artha-tests"
           node ios/Tests/interop.mjs "$RUNNER_TEMP/artha-tests"
       - name: Build for iPhone Simulator
         run: |

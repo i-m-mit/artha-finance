@@ -1,6 +1,6 @@
 # Artha for iPhone
 
-Open `ios/Artha.xcodeproj` in Xcode 16 or later. Choose the Artha scheme and an iPhone simulator, then press ⌘R. For a physical phone, choose a signing team and replace `com.example.Artha` with your own bundle identifier.
+Open `ios/Artha.xcodeproj` in Xcode 16 or later. Choose the Artha scheme and an iPhone simulator, then press ⌘R. For a physical phone, use the same signing team for Artha and ArthaShare. If you change the app's bundle identifier, set the extension's identifier to the same value followed by `.Share`. The app uses Keychain Sharing to read the extension's draft inbox.
 
 <img src="../docs/iphone-light.png" width="270" alt="Demo dashboard in light mode"> <img src="../docs/iphone-dark.png" width="270" alt="Demo dashboard in dark mode">
 
@@ -21,6 +21,12 @@ The first launch creates an empty personal ledger with a Cash account. **More �
 
 Future and repeating transactions are scheduled. Missed entries post when Artha opens or returns to the foreground. Pause or edit the next date to skip occurrences. Card reminders start seven days before the due date. No payments are initiated and no background posting or push notifications run while closed.
 
+## Share a UPI screenshot
+
+In Photos or the screenshot preview, tap **Share → Artha** (look under **More** if needed). Share one successful outgoing payment at a time. Check the extracted details and tap **Send to Artha**. Open Artha, unlock if prompted, review the amount, date, account and category, then tap **Save**. Use a personal INR ledger. If the review is dismissed or another form is open, find pending payments on Overview or More.
+
+Text recognition runs on the iPhone. Only the proposed fields, creation date and a fingerprint are queued in the device-only Keychain. Artha does not attach the screenshot or store the raw OCR text or payment reference. **Cancel** leaves a draft for later; **Discard draft** removes it. Saved expenses sync like other transactions. The app checks for repeat imports and flags same-day expenses with the same amount, but always verify the result against the original payment.
+
 ## Backups and pairing
 
 The app keeps separate snapshots in Application Support with iOS complete file protection. Deleting the app can erase local records. **More → Export backup** saves an unencrypted JSON file compatible with the web app. Keep it private. **Restore backup** replaces the active ledger after confirmation. Restoring while paired also sends the restored ledger to your Mac. CSV cannot be restored.
@@ -36,7 +42,7 @@ The sync row shows the current status. Artha checks on save, on return and every
 Run these from the repository root on macOS with Xcode, SQLite CLI and Node.js 20+.
 
 ```sh
-swiftc ios/Artha/Ledger.swift ios/Artha/Sync.swift ios/Tests/main.swift -o /tmp/artha-ledger-tests
+swiftc ios/Artha/Ledger.swift ios/Artha/Sync.swift ios/Shared/UPIDraft.swift ios/Tests/main.swift -o /tmp/artha-ledger-tests
 node ios/Tests/interop.mjs /tmp/artha-ledger-tests
 node --test
 ```

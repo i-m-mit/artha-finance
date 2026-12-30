@@ -4,6 +4,7 @@ struct More: View {
   @EnvironmentObject var s: Store
   var body: some View {
     List {
+      PaymentInbox()
       Section {
         NavigationLink {
           Accounts()

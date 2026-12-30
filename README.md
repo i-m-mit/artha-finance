@@ -59,6 +59,7 @@ The native SwiftUI app works offline. Open **More → Accounts** to manage balan
 | **Automate entries** | Schedule one-off or recurring transactions. Artha catches up on missed entries when you reopen it. It never initiates bank payments. |
 | **Track subscriptions** | Compare monthly and annual costs, review price changes and see renewals and trial expiries on Overview. |
 | **Capture the details** | Say “Coffee 120”, review the entry and attach a receipt. Add notes, custom categories and hashtags. |
+| **Import UPI payments on iPhone** | [Share a screenshot](ios/README.md#share-a-upi-screenshot) to Artha. Review the detected payee, amount and date before saving an expense. |
 | **Review spending** | Compare monthly cash flow, inspect spending by category and export filtered transactions as CSV. |
 | **Track loans** | Record money lent or borrowed and log repayments separately from account balances. |
 

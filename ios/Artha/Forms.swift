@@ -8,17 +8,19 @@ struct Editor<Fields: View>: View {
   let valid: Bool
   let save: () -> Bool
   var delete: (() -> Bool)? = nil
+  var deleteTitle = "Delete"
   @ViewBuilder var fields: () -> Fields
   var body: some View {
     NavigationStack {
       Form {
         fields()
         if let delete {
-          Button("Delete", role: .destructive) { confirm = true }
+          Button(deleteTitle, role: .destructive) { confirm = true }
             .confirmationDialog(
-              "Delete this record?", isPresented: $confirm, titleVisibility: .visible
+              deleteTitle == "Delete" ? "Delete this record?" : "Discard this shared draft?",
+              isPresented: $confirm, titleVisibility: .visible
             ) {
-              Button("Delete", role: .destructive) { if delete() { dismiss() } }
+              Button(deleteTitle, role: .destructive) { if delete() { dismiss() } }
             }
         }
       }
@@ -113,12 +115,38 @@ extension Array where Element: Identifiable {
   }
 }
 
+struct PaymentInbox: View {
+  @EnvironmentObject var s: Store
+  var body: some View {
+    if !s.payments.isEmpty {
+      Section("Shared UPI payments") {
+        if s.demo {
+          Button("Switch to personal to review") { s.open(false) }.disabled(s.busy)
+        } else {
+          if s.db.currency != "INR" {
+            Text("UPI payments are in INR. Artha cannot convert them to \(s.db.currency).")
+          }
+          ForEach(s.payments) { payment in
+            Button {
+              s.show(.payment(payment))
+            } label: {
+              LabeledContent(payment.payee.isEmpty ? "Review payment" : payment.payee,
+                value: s.db.currency == "INR" ? Money.parse(payment.amount).map(s.money) ?? "Check amount" : "INR")
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 struct EntryForm: View {
   @ObservedObject var s: Store
   let row: Entry?
   let schedule: Schedule?
   let plan: Bool
   let subscriptionMode: Bool
+  let payment: UPIDraft?
   @State var trackSubscription = false
   @State var trial: Bool
   @State var item: Entry
@@ -133,25 +161,37 @@ struct EntryForm: View {
   @State var loading = false
   @State var zoom = false
   @StateObject private var voice = Voice()
-  init(s: Store, row: Entry?, schedule: Schedule?, plan: Bool, subscription: Bool = false) {
+  init(s: Store, row: Entry?, schedule: Schedule?, plan: Bool, subscription: Bool = false,
+    payment: UPIDraft? = nil) {
     self.s = s
     self.row = row
     self.schedule = schedule
     self.plan = plan
+    self.payment = payment
     subscriptionMode = subscription || schedule?.subscription != nil
     _trial = State(initialValue: schedule?.subscription?.trial ?? false)
-    let f = s.page == .transactions ? s.filter : Filters()
+    let f = s.page == .transactions && payment == nil ? s.filter : Filters()
     let type =
       Kind(rawValue: f.type) ?? (s.db.choices(.income).contains(f.cat) ? .income : .expense)
     let choices = s.db.choices(type)
     let day = plan || s.key == Date().key ? Date().ledgerDay : s.key + "-01"
-    let r =
+    var r =
       schedule?.entry ?? row
       ?? Entry(
         name: "", amount: 0, type: type,
         account: s.db.accounts.first { $0.id == f.account }?.id ?? s.db.accounts[0].id,
         cat: choices.contains(f.cat) ? f.cat : choices[0], date: day,
         tags: f.tag.isEmpty ? [] : [f.tag])
+    if let payment {
+      r.id = payment.id
+      r.name = payment.payee
+      r.amount = s.db.currency == "INR" ? Money.parse(payment.amount) ?? 0 : 0
+      r.date = payment.day.isEmpty ? Date().ledgerDay : payment.day
+      let previous = s.db.rows.last { $0.type == .expense && !$0.name.isEmpty &&
+        $0.name.localizedCaseInsensitiveCompare(payment.payee) == .orderedSame }
+      r.account = previous?.account ?? r.account
+      r.cat = previous?.cat ?? (choices.contains("Other") ? "Other" : choices[0])
+    }
     _item = State(initialValue: r)
     _amount = State(initialValue: r.amount > 0 ? Money.input(r.amount) : "")
     _tags = State(initialValue: (r.tags ?? []).joined(separator: " "))
@@ -164,19 +204,24 @@ struct EntryForm: View {
   var others: [Account] { s.db.accounts.filter { $0.id != item.account } }
   var target: String? { others.first { $0.id == item.to }?.id ?? others.first?.id }
   var recurring: Bool {
-    row == nil && (plan || frequency != "Once" || date.ledgerDay > Date().ledgerDay)
+    payment == nil && row == nil && (plan || frequency != "Once" || date.ledgerDay > Date().ledgerDay)
+  }
+  var alreadySaved: Bool {
+    payment != nil && s.db.rows.contains { $0.id == item.id }
   }
   var isSubscription: Bool {
     subscriptionMode || (trackSubscription && item.type == .expense && frequency != "Once")
   }
   var valid: Bool {
-    !voice.active && !loading && !item.name.clean.isEmpty && (Money.parse(amount) ?? 0) > 0
+    !alreadySaved && (payment == nil || (s.db.currency == "INR" && date.ledgerDay <= Date().ledgerDay))
+      && !voice.active && !loading && !item.name.clean.isEmpty && (Money.parse(amount) ?? 0) > 0
       && parseTags(tags) != nil
       && (item.type != .transfer || target != nil)
       && (!isSubscription || !trial || date.ledgerDay > Date().ledgerDay)
       && (!ends || frequency == "Once" || end.ledgerDay >= date.ledgerDay)
   }
   func save() -> Bool {
+    guard valid else { return false }
     var r = item
     r.name = r.name.clean
     r.amount = Money.parse(amount) ?? 0
@@ -204,10 +249,15 @@ struct EntryForm: View {
       }
     }
     if ok && !recurring { s.month = date }
+    if ok, let payment { s.clearPayment(payment) }
     return ok
   }
   func remove() -> Bool {
-    s.update { db in
+    if let payment {
+      s.clearPayment(payment)
+      return true
+    }
+    return s.update { db in
       if let schedule {
         db.schedules.removeAll { $0.id == schedule.id }
       } else {
@@ -217,10 +267,29 @@ struct EntryForm: View {
   }
   var body: some View {
     Editor(
-      title: isSubscription ? "Subscription" : plan ? "Schedule" : row == nil ? "New transaction" : "Edit transaction", valid: valid,
-      save: save, delete: row != nil || (schedule != nil && !subscriptionMode) ? remove : nil
+      title: payment != nil ? "Review UPI expense" : isSubscription ? "Subscription" : plan ? "Schedule" : row == nil ? "New transaction" : "Edit transaction", valid: valid,
+      save: save, delete: payment != nil || row != nil || (schedule != nil && !subscriptionMode) ? remove : nil,
+      deleteTitle: payment == nil ? "Delete" : "Discard draft"
     ) {
-      if !subscriptionMode {
+      if let payment {
+        Section {
+          if s.db.currency != "INR" {
+            Text("This payment is in INR and cannot be added to a \(s.db.currency) ledger. Cancel to keep the draft or discard it below.")
+          } else if alreadySaved {
+            Label("Already recorded. Discard this draft to keep the original expense.", systemImage: "checkmark.circle")
+          } else {
+            Text("Check the payment details, account and category before saving.")
+            if payment.amount.isEmpty { Text("Amount unclear. Enter it from the screenshot.").foregroundStyle(Palette.amber) }
+            if payment.day.isEmpty { Text("Date not found. Using today.").foregroundStyle(Palette.amber) }
+            if date.ledgerDay > Date().ledgerDay { Text("Choose a date no later than today.") }
+            if s.db.rows.contains(where: { $0.type == .expense && $0.date == date.ledgerDay &&
+              $0.amount == Money.parse(amount) }) {
+              Text("Possible duplicate: an expense with this amount already exists on this date.")
+                .foregroundStyle(Palette.amber)
+            }
+          }
+        }
+      } else if !subscriptionMode {
         Picker("Type", selection: $item.type) {
           ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }.pickerStyle(.segmented)
@@ -274,7 +343,7 @@ struct EntryForm: View {
         } else {
           Options(title: "Category", value: $item.cat, choices: s.db.choices(item.type))
         }
-        if row == nil {
+        if row == nil && payment == nil {
           Options(title: "Repeat", value: $frequency,
             choices: subscriptionMode ? Array(frequencies.dropFirst()) : frequencies)
           if frequency != "Once" {
