@@ -563,22 +563,26 @@ struct Row: View {
       Button {
         s.show(.entry(r, nil, false))
       } label: {
-        HStack {
+        HStack(alignment: .top, spacing: 12) {
           Badge.category(r.cat).icon()
-          VStack(alignment: .leading, spacing: 4) {
-            HStack {
-              Text(r.name).fontWeight(.medium)
+            .frame(width: 36, height: 36, alignment: .top)
+          VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+              Text(r.name).fontWeight(.medium).lineLimit(2).layoutPriority(1)
               if r.receipt != nil { Image(systemName: "paperclip").font(.caption) }
               Spacer()
               Text((r.type == .expense ? "−" : r.type == .income ? "+" : "") + s.money(r.amount))
                 .monospacedDigit().foregroundStyle(
                   r.type == .income ? Palette.income : Color.primary)
+                .lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
-            Text(
-              ((showDate ? [r.date] : []) + [r.cat, s.db.name(r.account) + (r.to == nil ? "" : " → " + s.db.name(r.to))])
-                .joined(separator: " · ")
-            ).font(.caption).foregroundStyle(.secondary)
-
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+              if showDate { Text(r.date) }
+              Text(r.cat)
+              Text("·").foregroundStyle(.tertiary)
+              Text(s.db.name(r.account) + (r.to == nil ? "" : " → " + s.db.name(r.to)))
+                .lineLimit(2)
+            }.font(.caption).foregroundStyle(.secondary)
           }
         }.padding(.vertical, 3)
       }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier(

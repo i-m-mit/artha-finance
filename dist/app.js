@@ -199,9 +199,9 @@ function table(recent=false){
     const edit=btn('transaction',esc(r.name),'editRow',r.id,'Edit '+r.name)
     return `<div class="row entry">
       <span class="merchant">${badge(category)}<span>${edit}${tags?'<span class="hashtags">'+tags+'</span>':''}</span></span>
-      <span><small class="tag" style="--ink:var(--${category[1]});--fill:${categoryColor(r.cat)}">${esc(r.cat)}</small></span>
-      <span>${account}</span>
-      <span>${recent?new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''}<span class="compactMeta">${recent?' · ':''}${esc(r.cat)} · ${account}</span></span>
+      <span class="transactionCategory"><small class="tag" style="--ink:var(--${category[1]});--fill:${categoryColor(r.cat)}">${esc(r.cat)}</small></span>
+      <span class="transactionAccount">${account}</span>
+      <span class="transactionDate">${recent?new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):''}<span class="compactMeta">${recent?' · ':''}${esc(r.cat)} · ${account}</span></span>
       <b class="${r.type==='Income'?'positive':''}">${r.type==='Expense'?'−':r.type==='Income'?'+':''}${money(r.amount,2)}</b>${icon('next',16)}
     </div>`
   }
