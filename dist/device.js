@@ -152,16 +152,17 @@ async function openPersonal(){
 async function savePersonal(message){
   if(saving)return
   saving=true
+  const scrollY=window.scrollY
   showStatus('Saving…')
   const base=state,body=JSON.stringify(db)
   document.body.inert=true
   try{
     await commit(base,{body,dirty:true})
     snapshot=body
-    dialog.close();showStatus(stateLabel());render();notify(message)
+    dialog.close();showStatus(stateLabel());render();window.requestAnimationFrame(()=>window.scrollTo(0,scrollY));notify(message)
   }catch(e){
     state=await cached()||base
-    db=load();dialog.close();showStatus(stateLabel());render()
+    db=load();dialog.close();showStatus(stateLabel());render();window.requestAnimationFrame(()=>window.scrollTo(0,scrollY))
     alert('Edit not saved. '+e.message)
   }finally{
     saving=false;document.body.inert=false

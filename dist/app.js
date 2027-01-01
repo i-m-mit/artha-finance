@@ -74,13 +74,14 @@ function notify(msg){
   timer=setTimeout(()=>$('#toast').className='',3000)
 }
 function save(msg){
+  const scrollY=window.scrollY
   if(mode==="personal")return savePersonal(msg)
   const key=storagePrefix+'.'+mode
   if(localStorage.getItem(key)!==snapshot){
     db=load()
     dialog.close()
     filters={}
-    render()
+    render();window.requestAnimationFrame(()=>window.scrollTo(0,scrollY))
     alert('Another tab changed these records. Your last edit was not saved. Review the latest data and try again.')
     return
   }
@@ -91,11 +92,11 @@ function save(msg){
   }catch{
     db=load()
     dialog.close()
-    render()
+    render();window.requestAnimationFrame(()=>window.scrollTo(0,scrollY))
     alert('Unable to save. Check your browser storage.')
     return
   }
-  dialog.close();render();notify(msg)
+  dialog.close();render();window.requestAnimationFrame(()=>window.scrollTo(0,scrollY));notify(msg)
 }
 const money=(value,digits=value%100?2:0)=> hiddenAmounts?'****':(value<0?'−':'')+currencies[db.currency]+(Math.abs(value)/100).toLocaleString(db.currency==='INR'?'en-IN':'en-US',{minimumFractionDigits:digits,maximumFractionDigits:2})
 const months=n=>Array.from({length:n},(_,i)=>shift(month,i-n+1))
@@ -351,7 +352,8 @@ function transaction(id,scheduled=false,subscription=false){
     const entry={...v,id:id||uid()}
     if(row)db.rows[db.rows.indexOf(row)]=entry
     else db.rows.push(entry)
-    month=v.date.slice(0,7);filters={};save(row?'Transaction updated':'Transaction added')
+    if(page!=='Transactions'){month=v.date.slice(0,7);filters={}}
+    save(row?'Transaction updated':'Transaction added')
   },subscriptionMode?null:series?{message:'End this schedule? Posted transactions will be kept.',action:()=>db.schedules.splice(db.schedules.indexOf(series),1)}:row&&{message:'Delete this transaction and update balances?',action:()=>db.rows.splice(db.rows.indexOf(row),1)})
 }
 function account(id){
