@@ -59,7 +59,7 @@ Follow the [Mac setup](../docs/guide.md#pairing-an-iphone-with-the-mac-database)
 
 The sync row shows the current status. Artha checks on save, on return and every 30 seconds while active. Offline edits stay in the local snapshot until synced. If both copies changed, export the iPhone copy before choosing the Mac version. Disconnect to keep the iPhone copy without syncing.
 
-**More → App lock** sets a device-specific PIN with optional Face ID or Touch ID. Artha covers the interface in the background and requires unlocking after one minute away. Returning resumes your screen, including an open draft, unless iOS terminated the app. A fresh launch or **Lock now** requires unlocking immediately. The eye button hides displayed amounts. Editing fields, photos, percentages and exports can still contain sensitive information. Pairing keys and PIN verification data are kept in the device Keychain and excluded from ledger exports.
+**More → App lock** sets a device-specific PIN with optional Face ID or Touch ID. When enabled, Artha automatically prompts for biometrics as soon as the lock screen appears, with PIN fallback if biometrics are unavailable, cancelled or unsuccessful. Artha covers the interface in the background and requires unlocking after one minute away. Returning resumes your screen, including an open draft, unless iOS terminated the app. A fresh launch or **Lock now** requires unlocking immediately. The eye button hides displayed amounts. Editing fields, photos, percentages and exports can still contain sensitive information. Pairing keys and PIN verification data are kept in the device Keychain and excluded from ledger exports.
 
 ## Verification
 

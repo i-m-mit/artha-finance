@@ -73,11 +73,13 @@ struct AccountForm: View {
   @State var name: String
   @State var opening: String
   @State var kind: String
+  @State var creditLimit: String
   init(account: Account?) {
     self.account = account
     _name = State(initialValue: account?.name ?? "")
     _opening = State(initialValue: Money.input(account?.opening ?? 0))
     _kind = State(initialValue: account?.kind ?? "Bank")
+    _creditLimit = State(initialValue: account?.creditLimit.map(Money.input) ?? "")
   }
   var body: some View {
     let id = account?.id ?? UUID().uuidString
@@ -88,13 +90,15 @@ struct AccountForm: View {
       account != nil && s.db.accounts.count > 1
       && !s.db.templates.contains { $0.account == id || $0.to == id }
       && !s.db.views.contains { $0.filters.account == id }
+    let limitValid = kind != "Credit card" || (Money.parse(creditLimit) ?? 0) > 0
     Editor(
       title: account == nil ? "New account" : "Edit account",
-      valid: !name.clean.isEmpty && !duplicate && Money.signed(opening) != nil,
+      valid: !name.clean.isEmpty && !duplicate && Money.signed(opening) != nil && limitValid,
       save: {
         s.update { db in
           let next = Account(
-            id: id, name: name.clean, opening: Money.signed(opening) ?? 0, kind: kind)
+            id: id, name: name.clean, opening: Money.signed(opening) ?? 0, kind: kind,
+            creditLimit: kind == "Credit card" ? Money.parse(creditLimit) : nil)
           db.accounts.put(next)
         }
       }, delete: removable ? { s.update { $0.accounts.removeAll { $0.id == id } } } : nil
@@ -102,6 +106,13 @@ struct AccountForm: View {
       TextField("Account name", text: $name)
       if duplicate { Text("Choose a different name.") }
       Options(title: "Type", value: $kind, choices: accountKinds)
+      if kind == "Credit card" {
+        Section("Credit limit") {
+          Amount(text: $creditLimit)
+          Text("The limit is borrowing capacity, not income. Card purchases are expenses; payments should be transfers to this account.")
+            .font(.caption)
+        }
+      }
       Section("Opening balance") {
         Amount(text: $opening, signed: true)
         Text("Use a negative balance for debt. Only unused accounts can be removed.").font(.caption)

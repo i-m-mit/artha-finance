@@ -294,6 +294,15 @@ struct FlowChart: View {
 struct Spending: View {
   @EnvironmentObject var s: Store
   struct Slice: Identifiable { let id: String, value: Int }
+
+  private func shareText(_ value: Int, total: Int) -> String {
+    let share = Double(value) / Double(total)
+    if share < 0.01 {
+      return share.formatted(.percent.precision(.fractionLength(1)))
+    }
+    return share.formatted(.percent.precision(.fractionLength(0)))
+  }
+
   var body: some View {
     let total = s.db.total(.expense, in: s.key)
     let slices = s.db.choices(.expense).map { Slice(id: $0, value: s.db.spent($0, s.key)) }.filter {
@@ -304,8 +313,8 @@ struct Spending: View {
         Chart(Array(slices.indices), id: \.self) { i in
           SectorMark(
             angle: .value("Share", Double(slices[i].value) / Double(total)),
-            innerRadius: .ratio(0.73), angularInset: 1.5
-          ).cornerRadius(3).foregroundStyle(Badge.category(slices[i].id).fill)
+            innerRadius: .ratio(0.73)
+          ).foregroundStyle(Badge.category(slices[i].id).fill)
         }.frame(height: 180).accessibilityHidden(s.masked)
           .overlay {
             VStack {
@@ -322,10 +331,7 @@ struct Spending: View {
             HStack {
               Badge.category(slice.id).icon(34)
               Text(slice.id)
-              Text(
-                (Double(slice.value) / Double(total)).formatted(
-                  .percent.precision(.fractionLength(0)))
-              ).foregroundStyle(.secondary)
+              Text(shareText(slice.value, total: total)).foregroundStyle(.secondary)
               Spacer()
               Text(s.money(slice.value))
             }

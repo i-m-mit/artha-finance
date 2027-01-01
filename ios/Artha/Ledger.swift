@@ -31,6 +31,24 @@ struct Account: Codable, Identifiable {
   var name: String
   var opening: Int
   var kind = "Cash"
+  var creditLimit: Int?
+
+  init(id: String = UUID().uuidString, name: String, opening: Int, kind: String = "Cash", creditLimit: Int? = nil) {
+    self.id = id
+    self.name = name
+    self.opening = opening
+    self.kind = kind
+    self.creditLimit = creditLimit
+  }
+
+  init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    id = try values.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+    name = try values.decode(String.self, forKey: .name)
+    opening = try values.decode(Int.self, forKey: .opening)
+    kind = try values.decodeIfPresent(String.self, forKey: .kind) ?? "Cash"
+    creditLimit = try values.decodeIfPresent(Int.self, forKey: .creditLimit)
+  }
 }
 
 enum Kind: String, Codable, CaseIterable {
@@ -229,7 +247,8 @@ struct Ledger: Codable {
     let invalid = CocoaError(.fileReadCorruptFile)
     guard currencies.contains(currency), !ids.isEmpty, unique(accounts), unique(rows),
       unique(schedules), unique(views), unique(loans), unique(bills),
-      accounts.allSatisfy({ valid($0.name) && accountKinds.contains($0.kind) }),
+      accounts.allSatisfy({ valid($0.name) && accountKinds.contains($0.kind)
+        && ($0.creditLimit == nil || $0.creditLimit! > 0) }),
       !choices(.income).isEmpty, !choices(.expense).isEmpty, Set(cats).count == cats.count,
       cats.allSatisfy({ valid($0) && !reserved.contains($0) }),
       [budgets, yearly].allSatisfy({

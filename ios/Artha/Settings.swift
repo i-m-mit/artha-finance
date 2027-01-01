@@ -84,9 +84,34 @@ struct Unlock: View {
   @State var message = ""
   @State var attempts = 0
   @State var blocked = false
+  @State var biometricAttempted = false
+  @State var biometricBusy = false
   func unlock() {
     s.locked = false
     s.refresh()
+  }
+  func tryBiometricUnlock() async {
+    guard UserDefaults.standard.bool(forKey: "bio"), !biometricAttempted else { return }
+    biometricAttempted = true
+    let context = LAContext()
+    var error: NSError?
+    guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+      message = "Biometrics unavailable. Use your PIN."
+      return
+    }
+    biometricBusy = true
+    let authenticated = (try? await context.evaluatePolicy(
+      .deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Artha")) == true
+    biometricBusy = false
+    if authenticated {
+      unlock()
+    } else {
+      message = "Use your PIN."
+    }
+  }
+  func retryBiometrics() {
+    biometricAttempted = false
+    Task { await tryBiometricUnlock() }
   }
   var body: some View {
     VStack(spacing: 22) {
@@ -112,20 +137,13 @@ struct Unlock: View {
         }
       }.disabled(blocked || pin.isEmpty).buttonStyle(.borderedProminent)
       if UserDefaults.standard.bool(forKey: "bio") {
-        Button("Use biometrics") {
-          Task {
-            if (try? await LAContext().evaluatePolicy(
-              .deviceOwnerAuthenticationWithBiometrics, localizedReason: "Unlock Artha")) == true
-            {
-              unlock()
-            } else {
-              message = "Use your PIN."
-            }
-          }
-        }
+        Button("Try Face ID or Touch ID again", action: retryBiometrics)
+          .disabled(biometricBusy)
       }
       Text(message)
-    }.padding(40)
+    }
+    .padding(40)
+    .task { await tryBiometricUnlock() }
   }
 }
 struct Privacy: View {

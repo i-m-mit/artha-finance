@@ -21,6 +21,7 @@ const Planner = (() => {
     s.subscription.cancelledOn=date
   }
   function upgrade(db){
+    for(const account of db.accounts)if(account.kind!=='Credit card')delete account.creditLimit
     db.categories??={Expense:[...categories.Expense],Income:[...categories.Income]}
     db.yearly??={}
     db.schedules??=[]

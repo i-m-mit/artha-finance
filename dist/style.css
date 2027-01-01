@@ -170,6 +170,9 @@ i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(-
 .segments label:has([value="Income"]:checked) span,form:has([value="Income"]:checked) input[name="amount"]{color:var(--income)}
 .segments label:has([value="Transfer"]:checked) span{color:var(--accent)}
 .account{gap:14px}
+.accountCredit{margin-left:auto;text-align:right;display:flex;flex-direction:column;gap:3px}
+.accountCredit small,.formHint{color:var(--muted);font-size:.78rem}
+.formHint{margin:6px 0 0}
 .accountTitle{margin-right:auto;align-items:flex-start;flex-direction:column;gap:4px;color:var(--muted)}
 dialog{background:var(--card);border:none;border-radius:22px;padding:0;width:min(92vw,470px);color:inherit;box-shadow:0 18px 90px #16191333}
 dialog::backdrop{background:#14152c66;backdrop-filter:blur(3px)}

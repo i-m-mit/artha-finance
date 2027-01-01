@@ -103,7 +103,17 @@ private struct Accounts: View {
                 Badge.account(a.kind).icon(36)
                 Text(a.name).fontWeight(.medium)
                 Spacer()
-                Text(s.money(db.balance(a, through: s.key))).monospacedDigit()
+                if a.kind == "Credit card", let limit = a.creditLimit {
+                  let balance = db.balance(a, through: s.key)
+                  let outstanding = max(0, -balance)
+                  VStack(alignment: .trailing, spacing: 2) {
+                    Text(s.money(outstanding)).monospacedDigit()
+                    Text("of \(s.money(limit))").font(.caption).foregroundStyle(.secondary)
+                  }
+                  .accessibilityLabel("Outstanding \(s.money(outstanding)) of \(s.money(limit))")
+                } else {
+                  Text(s.money(db.balance(a, through: s.key))).monospacedDigit()
+                }
               }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("account-\(a.name)")
             Button("Edit " + a.name, systemImage: "pencil") { s.show(.account(a)) }.labelStyle(

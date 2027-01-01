@@ -340,7 +340,8 @@ function validate(data){
     (r.receipt===undefined||typeof r.receipt==='string'&&/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(r.receipt))&&
     (r.type==='Transfer'?r.cat==='Transfer'&&ids.has(r.to)&&r.to!==r.account:['Income','Expense'].includes(r.type)&&categories[r.type].includes(r.cat)&&!r.to)
   if(!Object.hasOwn(currencies,data.currency)||!accounts.length||![accounts,rows,schedules,views,loans,bills].every(unique)||
-    !accounts.every(a=>valid(a.name)&&['Bank','Cash','Credit card','Investment','Other'].includes(a.kind)&&Number.isSafeInteger(a.opening))||
+    !accounts.every(a=>valid(a.name)&&['Bank','Cash','Credit card','Investment','Other'].includes(a.kind)&&Number.isSafeInteger(a.opening)&&
+      (a.creditLimit===undefined||a.creditLimit===null||Number.isSafeInteger(a.creditLimit)&&a.creditLimit>0))||
     ![categories.Expense,categories.Income].every(a=>Array.isArray(a)&&a.length)||new Set(cats).size!==cats.length||
     !cats.every(c=>valid(c)&&!Object.hasOwn(Object.prototype,c)&&c!=='Transfer')||
     ![budgets,yearly].every(b=>b&&typeof b==='object'&&!Array.isArray(b)&&Object.entries(b).every(([c,v])=>categories.Expense.includes(c)&&amount(v)))||

@@ -224,8 +224,14 @@ function transactions(){
   ${btn('export',icon('download')+' CSV','border')}</div></section><div id="results">${table()}</div>`
 }
 function accounts(){
+  const details=a=>{
+    const current=balance(db,month,a.id)
+    if(a.kind!=='Credit card'||!Number.isSafeInteger(a.creditLimit))return `<b>${money(current,2)}</b>`
+    const outstanding=Math.max(0,-current),available=Math.max(0,a.creditLimit-outstanding)
+    return `<div class="accountCredit"><b>${money(outstanding,2)}</b><small>${money(available,2)} available of ${money(a.creditLimit,2)}</small></div>`
+  }
   return `<section><div class="heading"><h2>Total balance · ${money(totalBalance(db,month),2)}</h2>${btn('account',icon('plus')+'Add account','border')}</div>
-  ${db.accounts.map(a=>`<div class="account">${badge(accountBadges.get(a.kind)||['wallet','accent'])}${btn('history','<b>'+esc(a.name)+'</b><span>'+a.kind+'</span>','accountTitle',a.id)}<b>${money(balance(db,month,a.id),2)}</b>${btn('account',icon('edit'),'round',a.id,'Edit '+a.name)}</div>`).join('')}</section>`
+  ${db.accounts.map(a=>`<div class="account">${badge(accountBadges.get(a.kind)||['wallet','accent'])}${btn('history','<b>'+esc(a.name)+'</b><span>'+a.kind+'</span>','accountTitle',a.id)}${details(a)}${btn('account',icon('edit'),'round',a.id,'Edit '+a.name)}</div>`).join('')}</section>`
 }
 function render(){
   document.documentElement.classList.toggle("masked",hiddenAmounts)
@@ -243,7 +249,7 @@ function modal(title,body,submit='',remove=''){
   return $('form')
 }
 const field=(label,key,value='',attrs='required maxlength="60"')=>`<label>${label}<input name="${key}" value="${esc(value)}" ${attrs}></label>`
-const amountField=(label,value,negative=false)=>field(label+' ('+currencies[db.currency]+')','amount',value===undefined?'':value/100,`type="number" min="${negative?-99999999999:0.01}" max="99999999999" step="0.01" placeholder="0.00" required`)
+const amountField=(label,value,negative=false,key='amount')=>field(label+' ('+currencies[db.currency]+')',key,value===undefined?'':value/100,`type="number" min="${negative?-99999999999:0.01}" max="99999999999" step="0.01" placeholder="0.00" required`)
 const select=(label,key,values,value)=>`<label>${label}<select name="${key}" required>${options(values,value)}</select></label>`
 function bind(form,handler,remove){
   form.onsubmit=e=>{
@@ -251,7 +257,7 @@ function bind(form,handler,remove){
     const values=Object.fromEntries(new FormData(form))
     for(const key in values)values[key]=values[key].trim()
     if('name' in values&&!values.name)return error('Enter a name.')
-    if(values.amount)values.amount=Math.round(Number(values.amount)*100)
+    for(const key of ['amount','creditLimit'])if(values[key])values[key]=Math.round(Number(values[key])*100)
     handler(values)
   }
   if(remove)form.querySelector('[data-action="delete"]').onclick=()=>{
@@ -281,7 +287,12 @@ function transaction(id,scheduled=false,subscription=false){
   function target(){
     const t=form.elements.type.value
     const other=accountOptions().filter(([a])=>a!==form.elements.account.value)
-    $('#target').innerHTML=t==='Transfer'?(other.length?select('To account','to',other,r.to):'<p>Add another account first.</p>'):select('Category','cat',db.categories[t],r.cat)
+    if(t!=='Transfer')return $('#target').innerHTML=select('Category','cat',db.categories[t],r.cat)
+    if(!other.length)return $('#target').innerHTML='<p>Add another account first.</p>'
+    $('#target').innerHTML=select('To account','to',other,r.to)+'<p id="transferHint" class="formHint"></p>'
+    const from=db.accounts.find(a=>a.id===form.elements.account.value)
+    const to=db.accounts.find(a=>a.id===form.elements.to.value)
+    if(from?.kind==='Credit card'||to?.kind==='Credit card')$('#transferHint').textContent='Credit-card payments are transfers, not expenses. The card limit is not recorded as income.'
   }
   function updateBadge(){
     $('#entryBadge').innerHTML=badge(categoryBadge(form.elements.cat?.value || 'Transfer'))
@@ -346,11 +357,15 @@ function transaction(id,scheduled=false,subscription=false){
 function account(id){
   const a=db.accounts.find(a=>a.id===id)
   const canDelete=a&&db.accounts.length>1&&!Planner.entries(db).some(r=>r.account===id||r.to===id)&&!db.views.some(v=>v.filters.account===id)
-  const form=modal(a?'Edit account':'Add account',field('Account name','name',a?.name||'')+select('Type','kind',['Bank','Cash','Credit card','Investment','Other'],a?.kind)+amountField('Opening balance',a?.opening||0,true)+'<p>Opening balances apply before all recorded transactions. Enter outstanding debt as a negative amount.</p>'+(a&&!canDelete?'<p>Only unused accounts can be deleted. Keep at least one account.</p>':''),'Save account',canDelete)
-  bind(form,({name,kind,amount})=>{
+  const form=modal(a?'Edit account':'Add account',field('Account name','name',a?.name||'')+select('Type','kind',['Bank','Cash','Credit card','Investment','Other'],a?.kind)+`<div id="creditLimitField">${amountField('Credit limit',a?.creditLimit,false,'creditLimit')}<p>The limit is borrowing capacity, not income. Purchases are expenses; payments should be transfers to this card.</p></div>`+amountField('Opening balance',a?.opening||0,true)+'<p>Opening balances apply before all recorded transactions. Enter outstanding debt as a negative amount.</p>'+(a&&!canDelete?'<p>Only unused accounts can be deleted. Keep at least one account.</p>':''),'Save account',canDelete)
+  const limitField=form.elements.creditLimit,limitWrap=$('#creditLimitField')
+  const updateLimit=()=>{const visible=form.elements.kind.value==='Credit card';limitWrap.hidden=!visible;limitField.required=visible}
+  form.elements.kind.addEventListener('change',updateLimit);updateLimit()
+  bind(form,({name,kind,amount,creditLimit})=>{
     if(db.accounts.some(b=>a!==b&&b.name.toLowerCase()===name.toLowerCase()))return error('That account name already exists.')
-    if(a)Object.assign(a,{name,kind,opening:amount})
-    else db.accounts.push({id:uid(),name,kind,opening:amount})
+    if(kind==='Credit card'&&(!creditLimit||creditLimit<=0))return error('Enter a positive credit limit.')
+    if(a)Object.assign(a,{name,kind,opening:amount,creditLimit:kind==='Credit card'?creditLimit:undefined})
+    else db.accounts.push({id:uid(),name,kind,opening:amount,creditLimit:kind==='Credit card'?creditLimit:undefined})
     save('Account saved')
   },canDelete&&{message:'Delete this account?',action:()=>db.accounts.splice(db.accounts.indexOf(a),1)})
 }
