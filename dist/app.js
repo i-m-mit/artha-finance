@@ -24,6 +24,7 @@ const paths={
   Transactions:'M3 7h17l-4-4 M21 17H4l4 4',
   Budgets:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   Insights:'M3 20V10h4v10zM10 20V4h4v16zM17 20v-7h4v7z',
+  Reports:'M3 3h18v18H3zM7 17v-5m5 5V7m5 10v-8',
   Accounts:'M2 9l10-6 10 6H2z M5 12v6 M10 12v6 M14 12v6 M19 12v6 M2 21h20',
   wallet:'M20 8V5a2 2 0 0 0-2-2L5 6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H4 M21 12h-5a2 2 0 0 0 0 4h5',
   settings:'M9 4l1-2h4l1 2 2 1 2-.2 2 3.5-1.4 2v3.4l1.4 2-2 3.5-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3.5 1.4-2v-3.4L3 8.3l2-3.5L7 5z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -46,7 +47,7 @@ const options=(items,sel)=>items.map(item=>{
 }).join('')
 const dateLabel=(key,month='long',year='numeric')=>new Date(key+'-01T12:00:00').toLocaleDateString('en-GB',{month,year:year||undefined})
 const today=()=>monthKey(new Date())+'-'+String(new Date().getDate()).padStart(2,'0')
-const pages=['Overview','Transactions','Budgets','Insights']
+const pages=['Overview','Transactions','Budgets','Insights','Reports']
 const currencies={INR:'₹',USD:'$',EUR:'€',GBP:'£',CAD:'CA$',AUD:'A$'}
 // Preserve existing offline ledgers, passkeys and preferences in place.
 const storagePrefix=localStorage.getItem('artha.storagePrefix')||
@@ -54,7 +55,7 @@ const storagePrefix=localStorage.getItem('artha.storagePrefix')||
 localStorage.setItem('artha.storagePrefix',storagePrefix)
 let mode=localStorage.getItem(storagePrefix+'.mode')==='personal'?'personal':'demo'
 let snapshot
-let db,page='Overview',month=monthKey(new Date()),range=6,filters={},timer
+let db,page='Overview',month=monthKey(new Date()),range=6,reportYear=String(new Date().getFullYear()),filters={},timer
 function load(){
   snapshot=mode==="personal"?state.body:localStorage.getItem(storagePrefix+'.demo')
   return Planner.upgrade(snapshot?JSON.parse(snapshot):mode==='demo'?sample(new Date()):blank())
@@ -183,9 +184,9 @@ function breakdown(){
 }
 const accountName=id=>db.accounts.find(a=>a.id===id)?.name
 function rows(){
-  const {q='',cat='',account='',type='',tag='',all=false}=filters
+  const {q='',cat='',account='',type='',tag='',year='',all=false}=filters
   return [...(all?db.rows:period(db,month))].reverse().filter(r=>
-    (!cat||cat===r.cat)&&(!account||account===r.account||account===r.to)&&(!type||type===r.type)&&
+    (!year||r.date.startsWith(year))&&(!cat||cat===r.cat)&&(!account||account===r.account||account===r.to)&&(!type||type===r.type)&&
     (!tag||tagsFor(r).includes(tag))&&
     [r.name,r.cat,accountName(r.account),accountName(r.to)||'',r.note||'',tagText(r)].join(' ').normalize().toLowerCase().includes(q.normalize().toLowerCase()))
     .sort((a,b)=>b.date.localeCompare(a.date))
@@ -222,7 +223,22 @@ function transactions(){
   ${filter('account','All accounts',accountOptions())}
   ${filter('tag','All hashtags',tags.map(t=>[t,'#'+t]))}
   <label class="check"><input id="all" type="checkbox" ${filters.all?'checked':''}>All dates</label>
-  ${btn('export',icon('download')+' CSV','border')}</div></section><div id="results">${table()}</div>`
+  ${btn('export',icon('download')+' CSV','border')}${btn('exportXlsx',icon('download')+' Excel','border')}</div></section><div id="results">${table()}</div>`
+}
+function reportRows(){return db.rows.filter(r=>r.date.startsWith(reportYear)).sort((a,b)=>a.date.localeCompare(b.date))}
+function reports(){
+  const list=reportRows(),income=list.filter(r=>r.type==='Income').reduce((sum,r)=>sum+r.amount,0),expenses=list.filter(r=>r.type==='Expense').reduce((sum,r)=>sum+r.amount,0),net=income-expenses
+  const months=Array.from({length:12},(_,i)=>{const key=reportYear+'-'+String(i+1).padStart(2,'0'),items=list.filter(r=>r.date.startsWith(key));return {label:new Date(key+'-01T12:00:00').toLocaleDateString('en-GB',{month:'short'}),income:items.filter(r=>r.type==='Income').reduce((sum,r)=>sum+r.amount,0),expenses:items.filter(r=>r.type==='Expense').reduce((sum,r)=>sum+r.amount,0),count:items.length}})
+  const categories=[...new Set(list.map(r=>r.cat))].map(cat=>{const items=list.filter(r=>r.cat===cat),spent=items.filter(r=>r.type==='Expense').reduce((sum,r)=>sum+r.amount,0);return {cat,spent,income:items.filter(r=>r.type==='Income').reduce((sum,r)=>sum+r.amount,0),count:items.length}}).sort((a,b)=>b.spent-a.spent)
+  const maxMonth=Math.max(1,...months.map(m=>Math.max(m.income,m.expenses)))
+  const years=[...new Set([String(new Date().getFullYear()),...db.rows.map(r=>r.date.slice(0,4))])].sort().reverse()
+  return `<div class="reportDashboard">
+    <section class="reportHero"><div><p class="eyebrow">Executive financial review</p><h2>Annual report</h2><p class="reportSub">A banker-style view of income, spending, liquidity and account position.</p></div><div class="reportActions"><select id="reportYear" aria-label="Report year">${options(years,reportYear)}</select>${btn('exportXlsx',icon('download')+' Export annual Excel','primary')}</div></section>
+    <div class="reportKpis"><div class="reportKpi"><span>Income</span><strong class="positive">${money(income,2)}</strong><small>${list.filter(r=>r.type==='Income').length} inflows</small></div><div class="reportKpi"><span>Expenses</span><strong class="negative">${money(expenses,2)}</strong><small>${list.filter(r=>r.type==='Expense').length} outflows</small></div><div class="reportKpi"><span>Net cash flow</span><strong class="${net>=0?'positive':'negative'}">${money(net,2)}</strong><small>${income?((net/income)*100).toFixed(1):'0.0'}% retained</small></div><div class="reportKpi"><span>Average monthly spend</span><strong>${money(Math.round(expenses/12),2)}</strong><small>${list.length} transactions</small></div></div>
+    <section class="reportPanel"><div class="heading"><div><p class="eyebrow">Liquidity trend</p><h2>Monthly cash flow</h2></div><span class="reportLegend"><i></i>Income <i></i>Expenses</span></div><div class="reportBars">${months.map(m=>`<div class="reportMonth"><div class="reportBarGroup"><b style="height:${Math.max(3,m.income/maxMonth*100)}%" title="Income ${money(m.income)}"></b><b class="expenseBar" style="height:${Math.max(3,m.expenses/maxMonth*100)}%" title="Expenses ${money(m.expenses)}"></b></div><small>${m.label}</small></div>`).join('')}</div></section>
+    <div class="reportColumns"><section class="reportPanel"><div class="heading"><div><p class="eyebrow">Concentration</p><h2>Top spending categories</h2></div></div><div class="reportTable">${categories.slice(0,8).map(c=>`<div class="reportLine"><span>${esc(c.cat)}<small>${c.count} transactions</small></span><b>${money(c.spent,2)}</b></div>`).join('')||'<p class="empty">No transactions for this year.</p>'}</div></section><section class="reportPanel"><div class="heading"><div><p class="eyebrow">Position</p><h2>Account balances</h2></div></div><div class="reportTable">${db.accounts.map(a=>`<div class="reportLine"><span>${esc(a.name)}<small>${esc(a.kind)}</small></span><b>${money(balance(db,month,a.id),2)}</b></div>`).join('')}</div></section></div>
+    <section class="reportPanel"><div class="heading"><div><p class="eyebrow">Audit trail</p><h2>Annual transaction register</h2></div>${btn('reportYearTransactions',icon('next',16)+'Open transactions','link',reportYear)}</div><p class="reportSub">The Excel export includes every transaction in ${reportYear}, with account movements, signed impact, categories, notes and credit-card position.</p></section>
+  </div>`
 }
 function accounts(){
   const details=a=>{
@@ -241,7 +257,7 @@ function render(){
   const actions=page==='Subscriptions'?btn('subscription',icon('plus',20)+'Add subscription','primary'):
     btn('month',icon('calendar')+dateLabel(month)+icon('chevron',15),'border')+btn('transaction',icon('plus',20)+'Add transaction','primary')
   main.innerHTML=`<div class="title"><div><h1>${page}</h1>${mode==="personal"?btn("sync",'<span id="dbStatus">'+esc(status)+'</span>',"dbBadge"):""}</div><div class="actions">${actions}</div></div>`+
-    (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Insights'?insights():more())
+    (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Insights'?insights():page==='Reports'?reports():more())
 }
 function modal(title,body,submit='',remove=''){
   dialog.innerHTML=`<form><div class="heading"><h2>${title}</h2>${btn('close',icon('close',22),'round','','Close')}</div>${body}<div role="alert"></div>${submit?`<footer>${remove?btn('delete','Delete','danger'):''}${btn('close','Cancel','border')}<button class="primary">${submit}</button></footer>`:''}</form>`
@@ -403,6 +419,76 @@ function download(text,ext){
   a.download='artha-'+mode+'-'+today()+'.'+ext
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
+const xmlEscape=value=>String(value??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&apos;','"':'&quot;'}[c]))
+const excelColumn=n=>{let name='';while(n){const rest=(n-1)%26;name=String.fromCharCode(65+rest)+name;n=Math.floor((n-1)/26)}return name}
+function excelCell(value,style=0){
+  if(value===null||value===undefined||value==='')return ''
+  if(typeof value==='number'&&Number.isFinite(value))return `<c r="${style}" s="${style}"><v>${value}</v></c>`
+  return `<c s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`
+}
+function excelSheet(rows,freeze=true){
+  const body=rows.map((row,index)=>`<row r="${index+1}">${row.map((cell,column)=>{
+    const value=cell&&typeof cell==='object'?cell.value:cell
+    const style=cell&&typeof cell==='object'?(cell.style||0):0
+    const ref=excelColumn(column+1)+(index+1)
+    if(value===null||value===undefined||value==='')return ''
+    if(typeof value==='number'&&Number.isFinite(value))return `<c r="${ref}" s="${style}"><v>${value}</v></c>`
+    return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`
+  }).join('')}</row>`).join('')
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0">${freeze?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><sheetData>${body}</sheetData></worksheet>`
+}
+function excelStyles(){
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="₹#,##0.00;[Red]-₹#,##0.00"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts><fonts count="3"><font><sz val="10"/><name val="Aptos"/></font><font><b/><sz val="10"/><name val="Aptos"/></font><font><b/><sz val="16"/><name val="Aptos Display"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8E8F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDEBFF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0"/><xf numFmtId="0" fontId="1" fillId="1" borderId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs></styleSheet>`
+}
+function crc32(data){
+  if(!crc32.table)crc32.table=Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;return c>>>0})
+  let crc=0xffffffff
+  for(const byte of data)crc=crc32.table[(crc^byte)&255]^(crc>>>8)
+  return (crc^0xffffffff)>>>0
+}
+function u16(value){return [value&255,(value>>>8)&255]}
+function u32(value){return [value&255,(value>>>8)&255,(value>>>16)&255,(value>>>24)&255]}
+function xlsxZip(files){
+  const encoder=new TextEncoder(),parts=[],central=[];let offset=0
+  for(const [name,content] of files){
+    const nameBytes=encoder.encode(name),data=typeof content==='string'?encoder.encode(content):content,crc=crc32(data)
+    const local=new Uint8Array([0x50,0x4b,0x03,0x04,20,0,0,0,0,0,0,0,0,0,...u32(crc),...u32(data.length),...u32(data.length),...u16(nameBytes.length),0,0,...nameBytes,...data])
+    parts.push(local)
+    central.push(new Uint8Array([0x50,0x4b,0x01,0x02,20,0,20,0,0,0,0,0,0,0,0,0,...u32(crc),...u32(data.length),...u32(data.length),...u16(nameBytes.length),0,0,0,0,0,0,0,0,0,0,0,0,...u32(offset),...nameBytes]))
+    offset+=local.length
+  }
+  const centralSize=central.reduce((sum,part)=>sum+part.length,0),end=new Uint8Array([0x50,0x4b,0x05,0x06,0,0,0,0,...u16(files.length),...u16(files.length),...u32(centralSize),...u32(offset),0,0])
+  return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+}
+function downloadXlsx(blob){
+  const a=document.createElement('a'),url=URL.createObjectURL(blob)
+  a.href=url;a.download='artha-'+mode+'-'+today()+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function exportXlsx(list=rows(),scopeOverride=''){
+  const currency=db.currency,balanceKey=scopeOverride?.startsWith('Year ')?reportYear:month,exported=new Date().toISOString().slice(0,10),income=list.filter(r=>r.type==='Income').reduce((sum,r)=>sum+r.amount,0),expenses=list.filter(r=>r.type==='Expense').reduce((sum,r)=>sum+r.amount,0)
+  const scope=scopeOverride||(filters.all?'All dates':dateLabel(month)),viewFilters=scopeOverride?'Annual report':([filters.type,filters.cat,filters.account&&accountName(filters.account),filters.tag&&'#'+filters.tag].filter(Boolean).join(' · ')||'All transactions')
+  const moneyCell=value=>({value:(value||0)/100,style:4}),header=values=>values.map(value=>({value,style:3})),label=value=>({value,style:2})
+  const summary=[
+    [{value:'Artha transaction export',style:1}],
+    ['Exported on',exported],['Scope',scope],['View filters',viewFilters],['Currency',currency],
+    [],[ {value:'Ledger summary',style:2} ],header(['Metric','Amount']),
+    ['Transactions',list.length],['Income',moneyCell(income)],['Expenses',moneyCell(expenses)],['Net',moneyCell(income-expenses)],
+    [],[{value:'Account balances through '+scope,style:2}],header(['Account','Type','Opening balance','Current balance','Credit limit','Available credit']),
+    ...db.accounts.map(a=>{const current=balance(db,balanceKey,a.id),card=a.kind==='Credit card'&&Number.isSafeInteger(a.creditLimit),outstanding=Math.max(0,-current);return [a.name,a.kind,moneyCell(a.opening),moneyCell(current),card?moneyCell(a.creditLimit):'',card?moneyCell(Math.max(0,a.creditLimit-outstanding)):'']}),
+    [],[{value:'Category summary',style:2}],header(['Category','Expenses','Income','Net','Transactions','Share of expenses']),
+    ...[...new Set(list.map(r=>r.cat))].sort().map(cat=>{const subset=list.filter(r=>r.cat===cat),expense=subset.filter(r=>r.type==='Expense').reduce((sum,r)=>sum+r.amount,0),incomeAmount=subset.filter(r=>r.type==='Income').reduce((sum,r)=>sum+r.amount,0);return [cat,moneyCell(expense),moneyCell(incomeAmount),moneyCell(incomeAmount-expense),subset.length,{value:expenses?expense/expenses:0,style:6}]}),
+  ]
+  const transactions=[header(['Date','Transaction ID','Description','Type','Category','From account','To account','Amount','Currency','Signed impact','Hashtags','Note','Receipt'])]
+  for(const r of list)transactions.push([r.date,r.id,r.name,r.type,r.cat,accountName(r.account),accountName(r.to)||'',moneyCell(r.amount),currency,moneyCell(r.type==='Income'?r.amount:r.type==='Expense'?-r.amount:0),tagText(r),r.note||'',r.receipt?'Attached':''])
+  const accounts=[header(['Account','Type','Opening balance','Balance through '+scope,'Credit limit','Available credit','Outstanding card debt'])]
+  for(const a of db.accounts){const current=balance(db,balanceKey,a.id),card=a.kind==='Credit card'&&Number.isSafeInteger(a.creditLimit),outstanding=Math.max(0,-current);accounts.push([a.name,a.kind,moneyCell(a.opening),moneyCell(current),card?moneyCell(a.creditLimit):'',card?moneyCell(Math.max(0,a.creditLimit-outstanding)):'',card?moneyCell(outstanding):''])}
+  const workbook='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Summary" sheetId="1" r:id="rId1"/><sheet name="Transactions" sheetId="2" r:id="rId2"/><sheet name="Accounts" sheetId="3" r:id="rId3"/></sheets></workbook>'
+  const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
+  const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'
+  const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
+  downloadXlsx(xlsxZip([['[Content_Types].xml',contentTypes],['_rels/.rels',rootRels],['xl/workbook.xml',workbook],['xl/_rels/workbook.xml.rels',rels],['xl/styles.xml',excelStyles()],['xl/worksheets/sheet1.xml',excelSheet(summary,false)],['xl/worksheets/sheet2.xml',excelSheet(transactions)],['xl/worksheets/sheet3.xml',excelSheet(accounts)] ]))
+  notify('Excel workbook exported')
+}
 function csv(){
   const body=rows().map(r=>[r.date,r.name,r.type,r.cat,accountName(r.account),accountName(r.to)||'',(r.amount/100).toFixed(2),db.currency,r.note||'',tagText(r)])
   const quote=v=>'"'+(/^[=+@\-\t\r]/.test(v)?"'":'')+v.replaceAll('"','""')+'"'
@@ -442,6 +528,7 @@ document.addEventListener('click',e=>{
     case 'year':calendar(Number(id));break
     case 'selectMonth':month=id;filters.all=false;dialog.close();render();break
     case 'inspect':month=id;go('Transactions');break
+    case 'reportYearTransactions':go('Transactions',{all:true,year:id});break
     case 'category':openActivity({cat:id});break
     case 'hashtag':go('Transactions',{...filters,tag:id});break
     case 'history':openActivity({account:id,all:true});break
@@ -453,6 +540,7 @@ document.addEventListener('click',e=>{
     case 'backup':download(JSON.stringify(db),'json');break
     case 'restore':$('#file').click();break
     case 'export':csv();break
+    case 'exportXlsx':exportXlsx(page==='Reports'?reportRows():rows(),page==='Reports'?'Year '+reportYear:'');break
     case 'settings':settings();break
     case 'pairingCode':showPairingCode();break
     case 'details':details();break
@@ -464,6 +552,7 @@ document.addEventListener('click',e=>{
 main.onchange=e=>{
   const el=e.target
   if(el.id==='query')return // Already filtered on input; keep the clicked row mounted on blur.
+  if(el.id==='reportYear'){reportYear=el.value;render();return}
   if(el.id==='range'){range=Number(el.value);$('.cashflow').outerHTML=cashflow();return}
   if(el.id==='all')filters.all=el.checked
   if(el.dataset.filter)filters[el.dataset.filter]=el.value

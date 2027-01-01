@@ -109,6 +109,22 @@ i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(-
 .rank button,.detail{justify-content:start;gap:8px;min-height:35px;font-size:.87rem;font-weight:500;letter-spacing:-.15px;color:var(--text);border-radius:6px;text-align:left}
 .rank button b,.detail b{margin-left:auto;color:var(--text);font-weight:600;white-space:nowrap}
 .recent{padding-bottom:9px}
+.reportDashboard{display:grid;gap:20px}
+.reportHero{display:flex;justify-content:space-between;align-items:center;gap:20px;background:linear-gradient(115deg,var(--card),color-mix(in srgb,var(--accent) 8%,var(--card)));}
+.reportActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.reportActions select{min-width:110px}
+.eyebrow{color:var(--accent);font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px}
+.reportSub{color:var(--muted);font-size:.86rem;line-height:1.5}
+.reportKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.reportKpi{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;min-width:0}
+.reportKpi span,.reportKpi small{display:block;color:var(--muted);font-size:.8rem}
+.reportKpi strong{display:block;font-size:1.35rem;margin:10px 0 5px;overflow-wrap:anywhere}
+.reportPanel{padding:22px 24px}
+.reportLegend{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.8rem}.reportLegend i{width:9px;height:9px;background:var(--income)}.reportLegend i:nth-of-type(2){background:var(--expense)}
+.reportBars{height:210px;display:flex;align-items:stretch;gap:10px;border-bottom:1px solid var(--line);padding:20px 4px 0}
+.reportMonth{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}.reportMonth small{color:var(--muted);font-size:.75rem}.reportBarGroup{height:100%;width:min(34px,100%);display:flex;align-items:flex-end;justify-content:center;gap:3px}.reportBarGroup b{width:45%;background:var(--income);border-radius:5px 5px 0 0;min-height:3px}.reportBarGroup .expenseBar{background:var(--expense)}
+.reportColumns{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.reportTable{display:grid}.reportLine{display:flex;justify-content:space-between;align-items:center;gap:15px;border-top:1px solid var(--line);padding:13px 0}.reportLine span{min-width:0;overflow-wrap:anywhere}.reportLine small{display:block;color:var(--muted);font-size:.76rem;margin-top:3px}.reportLine b{white-space:nowrap;font-size:.92rem}
 .link{font-size:.86rem;border-radius:8px;padding:8px;gap:5px}
 .row{width:100%;display:grid;grid-template-columns:minmax(220px,1.35fr) minmax(130px,.95fr) minmax(135px,.95fr) minmax(100px,.8fr) minmax(100px,.8fr) 16px;gap:14px;text-align:left;border-top:1px solid var(--line);min-height:64px;font-size:.89rem;font-weight:450;color:var(--muted)}
 .compactMeta{display:none}
@@ -186,7 +202,9 @@ form{display:grid;padding:25px;gap:17px}
 form label{display:grid;gap:7px;font-size:.87rem;font-weight:540;min-width:0}
 form input,form select{width:100%;min-width:0;font-size:.95rem;font-weight:400}
 .pair,.months{margin:0;gap:12px}
-.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.pair>label,.pair>#target{align-self:start}
+#target{min-width:0}
 footer{gap:10px;justify-content:flex-end;margin-top:5px}
 .danger{color:#be392e;margin-right:auto}
 .segments{display:flex;border-radius:12px;background:var(--canvas);padding:4px}
@@ -231,6 +249,7 @@ nav button{flex:1}
 main{padding:23px 0 40px}
 h1{font-size:1.7rem}
 h2{font-size:1.15rem}
+.reportHero{align-items:flex-start;flex-direction:column}.reportActions{width:100%;justify-content:stretch}.reportActions>*{flex:1}.reportKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.reportColumns{grid-template-columns:1fr}.reportBars{gap:4px}
 .summary{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wallet{grid-column:1/-1}
 .wallet strong{font-size:1.9rem}
