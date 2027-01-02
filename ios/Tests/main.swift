@@ -274,3 +274,44 @@ if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--phone-test
   } catch Mac.PairingError.rejected {}
   print("Native HTTP sync checks passed")
 }
+
+// Account statement and PDF export checks
+do {
+  var stmtLedger = Ledger()
+  let bank = Account(id: "bank", name: "HDFC (Main)", opening: 100_000, kind: "Bank")
+  stmtLedger.accounts.append(bank)
+  precondition(stmtLedger.accountStatement(for: "missing") == nil)
+  precondition(stmtLedger.accountStatementPDF(for: "missing") == nil)
+  let emptyPDF = stmtLedger.accountStatementPDF(for: "bank", exported: "2027-01-02")!
+  let emptyStr = String(decoding: emptyPDF, as: UTF8.self)
+  precondition(emptyStr.hasPrefix("%PDF-1.4\n"))
+  precondition(emptyStr.hasSuffix("%%EOF\n"))
+  precondition(emptyStr.contains("HDFC \\(Main\\)"))
+  precondition(emptyStr.contains("Page 1 of 1"))
+
+  for i in 1...30 {
+    let isTransfer = i % 3 == 0
+    stmtLedger.rows.append(
+      Entry(
+        id: String(format: "r%02d", i),
+        name: "Item #\(i) (₹\(i)) \\ test",
+        amount: i * 1000,
+        type: isTransfer ? .transfer : .expense,
+        account: "bank",
+        to: isTransfer ? stmtLedger.accounts[0].id : nil,
+        cat: isTransfer ? "Transfer" : "Food & dining",
+        date: String(format: "2026-12-%02d", (i % 28) + 1)
+      )
+    )
+  }
+  let stmt = stmtLedger.accountStatement(for: "bank")!
+  precondition(stmt.opening == 100_000 && stmt.entries.count == 30)
+  let multiPDF = stmtLedger.accountStatementPDF(for: "bank", exported: "2027-01-02")!
+  let multiStr = String(decoding: multiPDF, as: UTF8.self)
+  precondition(multiStr.contains("/Count 2"))
+  precondition(multiStr.contains("Page 1 of 2"))
+  precondition(multiStr.contains("Page 2 of 2"))
+  precondition(multiStr.contains("To Cash"))
+  precondition(multiStr.contains("Item #1 \\(Rs. 1\\) \\\\ test"))
+  print("Account statement PDF checks passed")
+}

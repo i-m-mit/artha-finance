@@ -127,7 +127,7 @@ private struct Accounts: View {
     .listSectionSpacing(14)
     .navigationTitle("Accounts")
     .navigationDestination(item: $selectedAccount) { id in
-      ActivityDetail(filter: Filters(account: id, all: true))
+      AccountLedgerView(accountID: id)
     }
   }
 }

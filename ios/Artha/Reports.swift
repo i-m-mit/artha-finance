@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct Export: FileDocument {
-  static var readableContentTypes: [UTType] { [.json, .commaSeparatedText] }
+  static var readableContentTypes: [UTType] { [.json, .commaSeparatedText, .pdf] }
   let data: Data
   init(_ data: Data) { self.data = data }
   init(configuration: ReadConfiguration) throws {
@@ -13,6 +13,137 @@ struct Export: FileDocument {
     FileWrapper(regularFileWithContents: data)
   }
 }
+struct AccountLedgerView: View {
+  @EnvironmentObject var s: Store
+  let accountID: String
+  @State private var exportPDF = false
+
+  var body: some View {
+    let db = s.db
+    let statement = db.accountStatement(for: accountID)
+    List {
+      if let statement {
+        Section {
+          HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 4) {
+              Text(statement.account.kind)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Palette.accent)
+                .textCase(.uppercase)
+              Text(statement.account.name)
+                .font(.title2.bold())
+              Text("Opening balance \(s.money(statement.opening))")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 4) {
+              Text("Current balance")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+              Text(s.money(statement.closing))
+                .font(.title3.bold())
+                .monospacedDigit()
+                .foregroundStyle(statement.closing < 0 ? Palette.expense : .primary)
+            }
+          }
+          .padding(.vertical, 4)
+        }
+        Section("Statement") {
+          HStack {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Opening balance").fontWeight(.medium)
+              Text("Before recorded transactions").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(s.money(statement.opening))
+              .fontWeight(.semibold)
+              .monospacedDigit()
+          }
+          if statement.entries.isEmpty {
+            Text("No transactions have been recorded for this account.")
+              .foregroundStyle(.secondary)
+          } else {
+            ForEach(statement.entries) { entry in
+              let r = entry.row
+              let other = db.name(entry.counterpartID)
+              let dir = other.isEmpty ? "" : " · " + (entry.incoming ? "From " : "To ") + other
+              let cat = r.cat != "Transfer" ? " · " + r.cat : ""
+              Button {
+                s.show(.entry(r, nil, false))
+              } label: {
+                HStack(alignment: .top, spacing: 12) {
+                  VStack(alignment: .leading, spacing: 3) {
+                    Text(r.name).fontWeight(.medium).foregroundStyle(.primary)
+                    Text("\(r.type.rawValue)\(dir)\(cat)")
+                      .font(.caption)
+                      .foregroundStyle(.secondary)
+                    if let d = dayDate(r.date) {
+                      Text(d, format: .dateTime.day().month(.abbreviated).year())
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                    } else {
+                      Text(r.date).font(.caption2).foregroundStyle(.tertiary)
+                    }
+                  }
+                  Spacer()
+                  VStack(alignment: .trailing, spacing: 3) {
+                    if entry.debit > 0 {
+                      Text("−" + s.money(entry.debit))
+                        .font(.subheadline.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.expense)
+                    } else if entry.credit > 0 {
+                      Text("+" + s.money(entry.credit))
+                        .font(.subheadline.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.income)
+                    }
+                    Text("Bal \(s.money(entry.balance))")
+                      .font(.caption.weight(.medium))
+                      .monospacedDigit()
+                      .foregroundStyle(entry.balance < 0 ? Palette.expense : .secondary)
+                  }
+                }
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+            }
+          }
+        }
+      } else {
+        Text("Account not found.").foregroundStyle(.secondary)
+      }
+    }
+    .listSectionSpacing(12)
+    .navigationTitle("Ledger")
+    .scrollContentBackground(.hidden)
+    .background(Palette.canvas)
+    .toolbar {
+      if statement != nil {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Download PDF", systemImage: "arrow.down.doc") {
+            exportPDF = true
+          }
+        }
+      }
+      ToolbarItem(placement: .topBarTrailing) {
+        Button("Add transaction", systemImage: "plus.circle.fill") {
+          s.show(.entry(nil, nil, false, filters: Filters(account: accountID, all: true)))
+        }
+      }
+    }
+    .fileExporter(
+      isPresented: $exportPDF,
+      document: exportPDF ? (db.accountStatementPDF(for: accountID).map(Export.init)) : nil,
+      contentType: .pdf,
+      defaultFilename: "Artha \(statement?.account.name ?? "account") ledger \(Date().ledgerDay)"
+    ) {
+      if case .failure = $0 { s.error = "PDF export failed." }
+    }
+  }
+}
+
 struct ActivityDetail: View {
   @EnvironmentObject var s: Store
   @State var filter: Filters

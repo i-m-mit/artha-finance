@@ -127,6 +127,280 @@ struct Ledger: Codable {
   var loans = [Loan]()
   var bills = [Bill]()
 
+  struct AccountStatementEntry: Identifiable {
+    let row: Entry
+    let debit: Int
+    let credit: Int
+    let balance: Int
+    let counterpartID: String
+    let incoming: Bool
+    var id: String { row.id }
+  }
+
+  struct AccountStatement {
+    let account: Account
+    let opening: Int
+    let entries: [AccountStatementEntry]
+    let closing: Int
+  }
+
+  func accountStatement(for id: String) -> AccountStatement? {
+    guard let account = accounts.first(where: { $0.id == id }) else { return nil }
+    let matching = rows
+      .filter { $0.account == id || $0.to == id }
+      .sorted { $0.date == $1.date ? $0.id < $1.id : $0.date < $1.date }
+    var running = account.opening
+    let entries = matching.map { row -> AccountStatementEntry in
+      let incoming = row.to == id
+      let debit = !incoming && (row.type == .expense || row.type == .transfer)
+      let credit = incoming || row.type == .income
+      running += credit ? row.amount : -row.amount
+      return AccountStatementEntry(
+        row: row,
+        debit: debit ? row.amount : 0,
+        credit: credit ? row.amount : 0,
+        balance: running,
+        counterpartID: incoming ? row.account : (row.to ?? ""),
+        incoming: incoming
+      )
+    }
+    return AccountStatement(account: account, opening: account.opening, entries: entries, closing: running)
+  }
+
+  func accountStatementPDF(for id: String, exported: String = Date().ledgerDay) -> Data? {
+    guard let statement = accountStatement(for: id) else { return nil }
+    let accountNames = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0.name) })
+    let cur = currency
+    let opening = statement.opening
+    let entries = statement.entries
+    let closing = statement.closing
+
+    func clean(_ value: String) -> String {
+      let replaced = value
+        .replacingOccurrences(of: "₹", with: "Rs. ")
+        .replacingOccurrences(of: "—", with: "-")
+        .replacingOccurrences(of: "–", with: "-")
+        .replacingOccurrences(of: "−", with: "-")
+        .replacingOccurrences(of: "·", with: "|")
+        .replacingOccurrences(of: "‘", with: "'")
+        .replacingOccurrences(of: "’", with: "'")
+        .replacingOccurrences(of: "“", with: "\"")
+        .replacingOccurrences(of: "”", with: "\"")
+        .replacingOccurrences(of: "…", with: "...")
+        .replacingOccurrences(of: "\u{00A0}", with: " ")
+      return String(replaced.unicodeScalars.map { s in
+        (s.value >= 0x20 && s.value <= 0x7E) ? Character(s) : "?"
+      })
+    }
+
+    func escPdf(_ value: String) -> String {
+      clean(value)
+        .replacingOccurrences(of: "\\", with: "\\\\")
+        .replacingOccurrences(of: "(", with: "\\(")
+        .replacingOccurrences(of: ")", with: "\\)")
+    }
+
+    func charWidth(_ ch: Character, bold: Bool) -> Double {
+      if ch == " " || ch == "'" || ch == "|" { return 278 }
+      if "ilI.,:;!".contains(ch) { return bold ? 278 : 250 }
+      if "fjrt-()/".contains(ch) { return 333 }
+      if "MW".contains(ch) { return bold ? 944 : 889 }
+      if "mw".contains(ch) { return bold ? 833 : 722 }
+      if ch >= "A" && ch <= "Z" { return bold ? 722 : 667 }
+      if (ch >= "0" && ch <= "9") || ch == "$" { return 556 }
+      return bold ? 580 : 520
+    }
+
+    func textWidth(_ str: String, size: Double, bold: Bool = false) -> Double {
+      var w = 0.0
+      for ch in clean(str) { w += charWidth(ch, bold: bold) }
+      return w * size / 1000.0
+    }
+
+    func fitText(_ str: String, maxWidth: Double, size: Double, bold: Bool = false) -> String {
+      let s = clean(str)
+      if textWidth(s, size: size, bold: bold) <= maxWidth { return s }
+      var out = ""
+      for ch in s {
+        if textWidth(out + "...", size: size, bold: bold) > maxWidth { break }
+        out.append(ch)
+      }
+      return (out.isEmpty ? String(s.prefix(1)) : out) + "..."
+    }
+
+    let prefixes = ["INR": "INR ", "USD": "$", "EUR": "EUR ", "GBP": "GBP ", "CAD": "CA$", "AUD": "A$"]
+    let numberFormatter = NumberFormatter()
+    numberFormatter.numberStyle = .decimal
+    numberFormatter.locale = Locale(identifier: cur == "INR" ? "en_IN" : "en_US")
+    numberFormatter.minimumFractionDigits = 2
+    numberFormatter.maximumFractionDigits = 2
+
+    func pdfMoney(_ amount: Int) -> String {
+      let sign = amount < 0 ? "-" : ""
+      let prefix = prefixes[cur] ?? (cur + " ")
+      let val = Double(abs(amount)) / 100.0
+      let formatted = numberFormatter.string(from: NSNumber(value: val)) ?? String(format: "%.2f", val)
+      return sign + prefix + formatted
+    }
+
+    let inFmt = DateFormatter()
+    inFmt.locale = Locale(identifier: "en_US_POSIX")
+    inFmt.dateFormat = "yyyy-MM-dd"
+    let outFmt = DateFormatter()
+    outFmt.locale = Locale(identifier: "en_GB")
+    outFmt.dateFormat = "dd MMM yyyy"
+    func fmtDate(_ day: String) -> String {
+      if let d = inFmt.date(from: day) { return outFmt.string(from: d) }
+      return day
+    }
+
+    let totalDebits = entries.reduce(0) { $0 + $1.debit }
+    let totalCredits = entries.reduce(0) { $0 + $1.credit }
+
+    var pages = [[String]]()
+    var ops = [String]()
+    var y = 800.0
+
+    func txt(_ x: Double, _ yy: Double, _ str: String, size: Double = 10, bold: Bool = false, rgb: String = "0.11 0.12 0.16") {
+      ops.append(String(format: "BT /%@ %.2f Tf %@ rg 1 0 0 1 %.2f %.2f Tm (%@) Tj ET", bold ? "F2" : "F1", size, rgb, x, yy, escPdf(str)))
+    }
+    func txtRight(_ xRight: Double, _ yy: Double, _ str: String, size: Double = 10, bold: Bool = false, rgb: String = "0.11 0.12 0.16") {
+      let s = clean(str)
+      txt(xRight - textWidth(s, size: size, bold: bold), yy, s, size: size, bold: bold, rgb: rgb)
+    }
+    func rect(_ x: Double, _ yy: Double, _ w: Double, _ h: Double, fillRgb: String, strokeRgb: String? = nil) {
+      ops.append(String(format: "%@ rg %.2f %.2f %.2f %.2f re f", fillRgb, x, yy, w, h))
+      if let strokeRgb {
+        ops.append(String(format: "0.6 w %@ RG %.2f %.2f %.2f %.2f re S", strokeRgb, x, yy, w, h))
+      }
+    }
+    func hline(_ x1: Double, _ x2: Double, _ yy: Double, rgb: String = "0.88 0.89 0.92") {
+      ops.append(String(format: "0.6 w %@ RG %.2f %.2f m %.2f %.2f l S", rgb, x1, yy, x2, yy))
+    }
+    func drawTableHeader() {
+      rect(40, y - 18, 515, 22, fillRgb: "0.93 0.92 0.98")
+      txt(48, y - 11, "DATE", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      txt(122, y - 11, "DESCRIPTION", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      txtRight(388, y - 11, "DEBIT", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      txtRight(468, y - 11, "CREDIT", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      txtRight(547, y - 11, "BALANCE", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      y -= 22
+    }
+    func newPage(first: Bool) {
+      if !ops.isEmpty { pages.append(ops) }
+      ops = []
+      if first {
+        txt(40, 800, "ARTHA  |  ACCOUNT STATEMENT", size: 8.5, bold: true, rgb: "0.314 0.251 0.812")
+        txt(40, 778, fitText(statement.account.name, maxWidth: 330, size: 18, bold: true), size: 18, bold: true)
+        txt(40, 761, "\(statement.account.kind)  |  Currency: \(cur)  |  Exported: \(exported)", size: 8.5, rgb: "0.42 0.45 0.52")
+        txtRight(555, 786, "CURRENT BALANCE", size: 8, bold: true, rgb: "0.42 0.45 0.52")
+        txtRight(555, 766, pdfMoney(closing), size: 15, bold: true, rgb: closing < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
+        rect(40, 702, 515, 44, fillRgb: "0.965 0.96 0.99", strokeRgb: "0.88 0.87 0.94")
+        let cols: [(String, String, String)] = [
+          ("OPENING BALANCE", pdfMoney(opening), "0.11 0.12 0.16"),
+          ("TOTAL DEBITS", pdfMoney(totalDebits), "0.78 0.16 0.16"),
+          ("TOTAL CREDITS", pdfMoney(totalCredits), "0.11 0.50 0.29"),
+          ("ENTRIES", "\(entries.count)", "0.11 0.12 0.16")
+        ]
+        for (i, col) in cols.enumerated() {
+          let cx = 52.0 + Double(i) * 128.0
+          txt(cx, 731, col.0, size: 7.5, bold: true, rgb: "0.42 0.45 0.52")
+          txt(cx, 714, col.1, size: 10.5, bold: true, rgb: col.2)
+        }
+        y = 684
+      } else {
+        txt(40, 802, fitText("\(statement.account.name) - Account Statement (continued)", maxWidth: 380, size: 10, bold: true), size: 10, bold: true, rgb: "0.314 0.251 0.812")
+        txtRight(555, 802, "Exported: \(exported)", size: 8.5, rgb: "0.42 0.45 0.52")
+        y = 786
+      }
+      drawTableHeader()
+    }
+
+    newPage(first: true)
+    rect(40, y - 30, 515, 30, fillRgb: "0.98 0.98 0.99")
+    txt(122, y - 13, "Opening balance", size: 9.5, bold: true)
+    txt(122, y - 24, "Before recorded transactions", size: 8, rgb: "0.42 0.45 0.52")
+    txtRight(388, y - 17, "-", size: 9.5, rgb: "0.42 0.45 0.52")
+    txtRight(468, y - 17, "-", size: 9.5, rgb: "0.42 0.45 0.52")
+    txtRight(547, y - 17, pdfMoney(opening), size: 9.5, bold: true, rgb: opening < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
+    y -= 30
+    hline(40, 555, y)
+
+    if entries.isEmpty {
+      txt(48, y - 24, "No transactions have been recorded for this account.", size: 9.5, rgb: "0.42 0.45 0.52")
+    } else {
+      for entry in entries {
+        if y - 34 < 56 { newPage(first: false) }
+        let r = entry.row
+        let other = accountNames[entry.counterpartID] ?? ""
+        let dir = other.isEmpty ? "" : " | " + (entry.incoming ? "From " : "To ") + other
+        let cat = r.cat != "Transfer" ? " | " + r.cat : ""
+        let meta = r.type.rawValue + dir + cat
+        txt(48, y - 13, fmtDate(r.date), size: 8.8, rgb: "0.25 0.28 0.34")
+        txt(122, y - 13, fitText(r.name, maxWidth: 192, size: 9.2, bold: true), size: 9.2, bold: true)
+        txt(122, y - 25, fitText(meta, maxWidth: 192, size: 7.8), size: 7.8, rgb: "0.42 0.45 0.52")
+        txtRight(388, y - 17, entry.debit > 0 ? pdfMoney(entry.debit) : "-", size: 9, rgb: entry.debit > 0 ? "0.78 0.16 0.16" : "0.42 0.45 0.52")
+        txtRight(468, y - 17, entry.credit > 0 ? pdfMoney(entry.credit) : "-", size: 9, rgb: entry.credit > 0 ? "0.11 0.50 0.29" : "0.42 0.45 0.52")
+        txtRight(547, y - 17, pdfMoney(entry.balance), size: 9, bold: true, rgb: entry.balance < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
+        y -= 34
+        hline(40, 555, y)
+      }
+    }
+    pages.append(ops)
+
+    let totalPages = pages.count
+    var pageObjects = [(id: Int, body: String)]()
+    var contentObjects = [(id: Int, streamBytes: Data)]()
+    let firstPageObjId = 5
+    for (idx, pageOps) in pages.enumerated() {
+      let pageLabel = "Page \(idx + 1) of \(totalPages)"
+      let footerOps = [
+        "0.6 w 0.88 0.89 0.92 RG 40.00 40.00 m 555.00 40.00 l S",
+        "BT /F1 8 Tf 0.42 0.45 0.52 rg 1 0 0 1 40.00 26.00 Tm (Generated by Artha) Tj ET",
+        String(format: "BT /F1 8 Tf 0.42 0.45 0.52 rg 1 0 0 1 %.2f 26.00 Tm (%@) Tj ET", 555.0 - textWidth(pageLabel, size: 8), pageLabel)
+      ]
+      let streamStr = (pageOps + footerOps).joined(separator: "\n")
+      let streamBytes = Data(streamStr.utf8)
+      let pageID = firstPageObjId + idx * 2
+      let contentID = pageID + 1
+      pageObjects.append((pageID, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents \(contentID) 0 R >>"))
+      contentObjects.append((contentID, streamBytes))
+    }
+
+    let kids = pageObjects.map { "\($0.id) 0 R" }.joined(separator: " ")
+    var objects: [(id: Int, body: String?, streamBytes: Data?)] = [
+      (1, "<< /Type /Catalog /Pages 2 0 R >>", nil),
+      (2, "<< /Type /Pages /Kids [ \(kids) ] /Count \(totalPages) >>", nil),
+      (3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", nil),
+      (4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>", nil)
+    ]
+    for i in pageObjects.indices {
+      objects.append((pageObjects[i].id, pageObjects[i].body, nil))
+      objects.append((contentObjects[i].id, nil, contentObjects[i].streamBytes))
+    }
+
+    var out = Data("%PDF-1.4\n".utf8)
+    var offsets = Array(repeating: 0, count: objects.count + 1)
+    for obj in objects {
+      offsets[obj.id] = out.count
+      if let streamBytes = obj.streamBytes {
+        out.append(Data("\(obj.id) 0 obj\n<< /Length \(streamBytes.count) >>\nstream\n".utf8))
+        out.append(streamBytes)
+        out.append(Data("\nendstream\nendobj\n".utf8))
+      } else if let body = obj.body {
+        out.append(Data("\(obj.id) 0 obj\n\(body)\nendobj\n".utf8))
+      }
+    }
+    let xrefStart = out.count
+    var xref = "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+    for id in 1...objects.count {
+      xref += String(format: "%010d 00000 n \n", offsets[id])
+    }
+    let trailer = "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(xrefStart)\n%%EOF\n"
+    out.append(Data((xref + trailer).utf8))
+    return out
+  }
+
   func balance(_ account: Account, through month: String) -> Int {
     rows.reduce(account.opening) { value, row in
       guard row.date.prefix(7) <= month else { return value }
