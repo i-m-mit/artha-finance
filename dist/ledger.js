@@ -48,6 +48,24 @@ const Ledger = (() => {
       return value+(r.type==='Income'?r.amount:-r.amount)
     },db.accounts.find(a=>a.id===id).opening)
   }
+  // Build a bank-statement view without coupling ledger calculations to the UI.
+  // Debit reduces an account balance; credit increases it. Transfers are debit
+  // on the source account and credit on the destination account.
+  function accountStatement(db,id){
+    const account=db.accounts.find(a=>a.id===id)
+    if(!account)return null
+    const rows=db.rows.filter(r=>r.account===id||r.to===id)
+      .sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)))
+    let running=account.opening
+    const entries=rows.map(row=>{
+      const incoming=row.to===id
+      const debit=!incoming&&(row.type==='Expense'||row.type==='Transfer')
+      const credit=incoming||row.type==='Income'
+      running+=credit?row.amount:-row.amount
+      return {row,debit:debit?row.amount:0,credit:credit?row.amount:0,balance:running,counterpartId:incoming?row.account:row.to||'',incoming}
+    })
+    return {account,opening:account.opening,entries,closing:running}
+  }
   const totalBalance = (db,key)=>db.accounts.reduce((v,a)=>v+balance(db,key,a.id),0)
   function spending(db,key){
     const expenses = period(db,key).filter(r=>r.type==='Expense')
@@ -93,6 +111,24 @@ const Ledger = (() => {
     db.budgets={'Food & dining':1800000,Shopping:1200000,Transport:800000,Entertainment:600000}
     return db
   }
-  return {categories,monthKey,shift,sum,period,totals,activityDays,balance,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}
+  return {categories,monthKey,shift,sum,period,totals,activityDays,balance,accountStatement,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}
 })()
 if(typeof module!=='undefined') module.exports=Ledger
+
+// Shared application context during the incremental UI migration. This lives
+// in the existing ledger entry point so the no-build-step server keeps serving
+// a stable set of assets.
+const appStorage=typeof localStorage==='undefined'?null:localStorage
+const storagePrefix=appStorage?.getItem('artha.storagePrefix')||
+  (appStorage&&Object.keys(appStorage).some(key=>key.startsWith('folio.'))?'folio':'artha')
+appStorage?.setItem('artha.storagePrefix',storagePrefix)
+let mode=appStorage?.getItem(storagePrefix+'.mode')==='personal'?'personal':'demo'
+let snapshot
+let db
+let page='Overview'
+let month=Ledger.monthKey(new Date())
+let range=6
+let reportYear=String(new Date().getFullYear())
+let filters={}
+let timer
+let accountLedgerId=''

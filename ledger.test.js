@@ -40,6 +40,25 @@ test('transfers change individual accounts, not total balance or cash flow',()=>
   assert.deepEqual(L.totals(db,'2026-12'),{income:0,expenses:0,net:0})
 })
 
+test('account statements normalize debit, credit and running balance',()=>{
+  const db=L.blank()
+  db.accounts.push({id:'bank',name:'Bank',kind:'Bank',opening:10000})
+  db.rows.push(
+    {id:'expense',date:'2026-12-01',type:'Expense',account:'bank',amount:2500,cat:'Food & dining'},
+    {id:'income',date:'2026-12-02',type:'Income',account:'bank',amount:5000,cat:'Salary'},
+    {id:'transfer',date:'2026-12-03',type:'Transfer',account:'cash',to:'bank',amount:3000,cat:'Transfer'}
+  )
+  const statement=L.accountStatement(db,'bank')
+  assert.equal(statement.opening,10000)
+  assert.deepEqual(statement.entries.map(entry=>({debit:entry.debit,credit:entry.credit,balance:entry.balance,incoming:entry.incoming})),[
+    {debit:2500,credit:0,balance:7500,incoming:false},
+    {debit:0,credit:5000,balance:12500,incoming:false},
+    {debit:0,credit:3000,balance:15500,incoming:true}
+  ])
+  assert.equal(statement.closing,15500)
+  assert.equal(L.accountStatement(db,'missing'),null)
+})
+
 test('debt, refunds, expenses and future entries stay in minor units',()=>{
   const db=L.blank()
   db.accounts[0].opening=-100

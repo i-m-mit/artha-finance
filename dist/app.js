@@ -1,4 +1,4 @@
-const {categories,monthKey,shift,sum,period,totals,balance,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}=Ledger
+const {categories,monthKey,shift,sum,period,totals,balance,accountStatement,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}=Ledger
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog')
 const paths={
@@ -50,13 +50,7 @@ const today=()=>monthKey(new Date())+'-'+String(new Date().getDate()).padStart(2
 const pages=['Overview','Transactions','Budgets','Insights','Reports']
 const currencies={INR:'₹',USD:'$',EUR:'€',GBP:'£',CAD:'CA$',AUD:'A$'}
 // Preserve existing offline ledgers, passkeys and preferences in place.
-const storagePrefix=localStorage.getItem('artha.storagePrefix')||
-  (Object.keys(localStorage).some(key=>key.startsWith('folio.'))?'folio':'artha')
-localStorage.setItem('artha.storagePrefix',storagePrefix)
-let mode=localStorage.getItem(storagePrefix+'.mode')==='personal'?'personal':'demo'
-let snapshot
-let db,page='Overview',month=monthKey(new Date()),range=6,reportYear=String(new Date().getFullYear()),filters={},timer
-let accountLedgerId=''
+// ── Persistence and notifications ───────────────────────────────────────────
 function load(){
   snapshot=mode==="personal"?state.body:localStorage.getItem(storagePrefix+'.demo')
   return Planner.upgrade(snapshot?JSON.parse(snapshot):mode==='demo'?sample(new Date()):blank())
@@ -139,6 +133,7 @@ function categoryColor(name){
 function badge([symbol,ink,fill=ink]){
   return `<span class="avatar" style="--ink:var(--${ink});--fill:var(--${fill})">${icon(symbol,19)}</span>`
 }
+// ── Overview visualizations ──────────────────────────────────────────────────
 function wave(){
   return `<svg class="wave" viewBox="0 0 200 180" aria-hidden="true" fill="none" stroke="white" stroke-opacity=".16" stroke-width="1.2">${Array.from({length:9},(_,i)=>`<ellipse cx="196" cy="196" rx="${56+7*i}" ry="${83+7*i}" transform="rotate(32 196 196)"/>`).join('')}</svg>`
 }
@@ -216,6 +211,7 @@ function table(recent=false){
 }
 const accountOptions=()=>db.accounts.map(a=>[a.id,a.name])
 const filter=(key,label,values)=>`<select aria-label="${label}" data-filter="${key}">${options([['',label],...values],filters[key])}</select>`
+// ── Transaction and report views ─────────────────────────────────────────────
 function transactions(){
   const tags=Planner.tags(db)
   if(filters.tag&&!tags.includes(filters.tag))filters.tag=''
@@ -251,35 +247,31 @@ function accounts(){
   return `<section><div class="heading"><h2>Total balance · ${money(totalBalance(db,month),2)}</h2>${btn('account',icon('plus')+'Add account','border')}</div>
   ${db.accounts.map(a=>`<div class="account">${badge(accountBadges.get(a.kind)||['wallet','accent'])}${btn('history','<b>'+esc(a.name)+'</b><span>'+a.kind+'</span>','accountTitle',a.id)}${details(a)}${btn('account',icon('edit'),'round',a.id,'Edit '+a.name)}</div>`).join('')}</section>`
 }
+// ── Account views ────────────────────────────────────────────────────────────
 function accountLedger(){
-  const a=db.accounts.find(account=>account.id===accountLedgerId)
-  if(!a)return '<section><p class="empty">Account not found.</p></section>'
-  const entries=db.rows.filter(r=>r.account===a.id||r.to===a.id).sort((x,y)=>x.date.localeCompare(y.date)||String(x.id).localeCompare(String(y.id)))
-  let running=a.opening
-  const statement=entries.map(r=>{
-    const incoming=r.to===a.id
-    const debit=!incoming&&(r.type==='Expense'||r.type==='Transfer')
-    const credit=incoming||r.type==='Income'
-    const impact=credit?r.amount:-r.amount
-    running+=impact
-    const other=incoming?accountName(r.account):r.to?accountName(r.to):''
+  const statement=accountStatement(db,accountLedgerId)
+  if(!statement)return '<section><p class="empty">Account not found.</p></section>'
+  const {account:a,opening,entries,closing}=statement
+  const rows=entries.map(({row:r,debit,credit,balance:running,counterpartId,incoming})=>{
+    const other=accountName(counterpartId)
     return `<div class="ledgerRow">
       <span class="ledgerDate">${new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}</span>
       <span class="ledgerDescription"><b>${btn('transaction',esc(r.name),'editRow',r.id,'Edit '+r.name)}</b><small>${esc(r.type)}${other?' · '+esc(incoming?'From ':'To ')+esc(other):''}${r.cat&&r.cat!=='Transfer'?' · '+esc(r.cat):''}</small></span>
-      <span class="ledgerAmount debit">${debit?money(r.amount,2):'—'}</span>
-      <span class="ledgerAmount credit">${credit?money(r.amount,2):'—'}</span>
+      <span class="ledgerAmount debit">${debit?money(debit,2):'—'}</span>
+      <span class="ledgerAmount credit">${credit?money(credit,2):'—'}</span>
       <b class="ledgerBalance ${running<0?'negative':''}">${money(running,2)}</b>
     </div>`
   }).join('')
   return `<section class="ledgerPanel">
-    <div class="ledgerHero"><div><p class="eyebrow">Account statement</p><h2>${esc(a.name)}</h2><p class="reportSub">${esc(a.kind)} · Opening balance ${money(a.opening,2)}</p></div><div class="ledgerCurrent"><span>Current balance</span><strong>${money(running,2)}</strong></div></div>
+    <div class="ledgerHero"><div><p class="eyebrow">Account statement</p><h2>${esc(a.name)}</h2><p class="reportSub">${esc(a.kind)} · Opening balance ${money(opening,2)}</p></div><div class="ledgerCurrent"><span>Current balance</span><strong>${money(closing,2)}</strong></div></div>
     <div class="ledgerTable" role="table" aria-label="${esc(a.name)} account statement">
       <div class="ledgerRow ledgerLabels" role="row"><span>Date</span><span>Description</span><span>Debit</span><span>Credit</span><span>Balance</span></div>
-      <div class="ledgerRow openingRow"><span></span><span><b>Opening balance</b><small>Before recorded transactions</small></span><span>—</span><span>—</span><b class="ledgerBalance">${money(a.opening,2)}</b></div>
-      ${statement||'<p class="empty">No transactions have been recorded for this account.</p>'}
+      <div class="ledgerRow openingRow"><span></span><span><b>Opening balance</b><small>Before recorded transactions</small></span><span>—</span><span>—</span><b class="ledgerBalance">${money(opening,2)}</b></div>
+      ${rows||'<p class="empty">No transactions have been recorded for this account.</p>'}
     </div>
   </section>`
 }
+// ── Rendering and forms ──────────────────────────────────────────────────────
 function render(){
   document.documentElement.classList.toggle("masked",hiddenAmounts)
   $('nav').innerHTML=[...pages,'More'].map(p=>btn(p,icon(p)+p,(page===p||p==='More'&&extras.includes(page))?'active':'')).join('')
@@ -418,6 +410,7 @@ function account(id){
     save('Account saved')
   },canDelete&&{message:'Delete this account?',action:()=>db.accounts.splice(db.accounts.indexOf(a),1)})
 }
+// ── Calendar, settings, and exports ──────────────────────────────────────────
 function calendar(year=Number(month.slice(0,4))){
   modal('Choose month',`<div class="heading">${btn('year',icon('prev'),'round',Math.max(1900,year-1),'Previous year')}<b>${year}</b>${btn('year',icon('next'),'round',Math.min(9999,year+1),'Next year')}</div><div class="months">${Array.from({length:12},(_,i)=>{
     const k=year+'-'+String(i+1).padStart(2,'0')
@@ -528,6 +521,7 @@ function csv(){
 function details(){
   modal('Spending by category','<p>'+dateLabel(month)+'</p>'+spending(db,month).filter(r=>r.amount).map(({cat,amount})=>btn('category',`${badge(categoryBadge(cat))}${esc(cat)}<b>${money(amount)}</b>`,'detail',cat)).join('')+'<b>Total spent: '+money(totals(db,month).expenses)+'</b>')
 }
+// ── Navigation and event delegation ──────────────────────────────────────────
 function go(p,f={}){
   page=p;filters=f;dialog.close();render();post();window.scrollTo(0,0)
 }
