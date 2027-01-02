@@ -1,4 +1,4 @@
-const {categories,monthKey,shift,sum,period,totals,balance,accountStatement,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}=Ledger
+const {categories,monthKey,shift,sum,period,totals,balance,accountStatement,accountStatementPdf,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}=Ledger
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog')
 const paths={
@@ -278,7 +278,7 @@ function render(){
   $('.tools').innerHTML=(mode==='demo'?btn('settings','Demo','demo'):'')+btn('mask',icon(hiddenAmounts?'hide':'eye',21),'round','',hiddenAmounts?'Show amounts':'Hide amounts')+btn('settings',icon('settings',21),'round','','Settings')+btn('settings',icon('user',19),'profile','','Profile and data')
   const actions=page==='Subscriptions'?btn('subscription',icon('plus',20)+'Add subscription','primary'):
     btn('month',icon('calendar')+dateLabel(month)+icon('chevron',15),'border')+btn('transaction',icon('plus',20)+'Add transaction','primary')
-  const ledgerActions=page==='Account ledger'?btn('backAccounts',icon('prev')+'Back to accounts','border')+btn('transaction',icon('plus',20)+'Add transaction','primary'):actions
+  const ledgerActions=page==='Account ledger'?btn('backAccounts',icon('prev')+'Back to accounts','border')+(accountStatement(db,accountLedgerId)?btn('exportLedgerPdf',icon('download')+' Download PDF','border'):'')+btn('transaction',icon('plus',20)+'Add transaction','primary'):actions
   main.innerHTML=`<div class="title"><div><h1>${page==='Account ledger'?'Ledger':page}</h1>${mode==="personal"?btn("sync",'<span id="dbStatus">'+esc(status)+'</span>',"dbBadge"):""}</div><div class="actions">${ledgerActions}</div></div>`+
     (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Insights'?insights():page==='Reports'?reports():page==='Account ledger'?accountLedger():more())
 }
@@ -513,6 +513,15 @@ function exportXlsx(list=rows(),scopeOverride=''){
   downloadXlsx(xlsxZip([['[Content_Types].xml',contentTypes],['_rels/.rels',rootRels],['xl/workbook.xml',workbook],['xl/_rels/workbook.xml.rels',rels],['xl/styles.xml',excelStyles()],['xl/worksheets/sheet1.xml',excelSheet(summary,false)],['xl/worksheets/sheet2.xml',excelSheet(transactions)],['xl/worksheets/sheet3.xml',excelSheet(accounts)] ]))
   notify('Excel workbook exported')
 }
+function exportLedgerPdf(){
+  const statement=accountStatement(db,accountLedgerId)
+  if(!statement)return
+  const pdf=accountStatementPdf(statement,{currency:db.currency,accounts:db.accounts,exported:today()})
+  const slug=statement.account.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'account'
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}))
+  a.href=url;a.download='artha-ledger-'+slug+'-'+today()+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+  notify('Account ledger PDF downloaded')
+}
 function csv(){
   const body=rows().map(r=>[r.date,r.name,r.type,r.cat,accountName(r.account),accountName(r.to)||'',(r.amount/100).toFixed(2),db.currency,r.note||'',tagText(r)])
   const quote=v=>'"'+(/^[=+@\-\t\r]/.test(v)?"'":'')+v.replaceAll('"','""')+'"'
@@ -567,6 +576,7 @@ document.addEventListener('click',e=>{
     case 'backup':download(JSON.stringify(db),'json');break
     case 'restore':$('#file').click();break
     case 'export':csv();break
+    case 'exportLedgerPdf':exportLedgerPdf();break
     case 'exportXlsx':exportXlsx(page==='Reports'?reportRows():rows(),page==='Reports'?'Year '+reportYear:'');break
     case 'settings':settings();break
     case 'pairingCode':showPairingCode();break

@@ -171,3 +171,45 @@ test('moving a schedule back over a posted date does not duplicate it',()=>{
   assert.equal(db.rows.length,2)
   assert.equal(s.next,'2026-08-01')
 })
+test('account statement PDF renders valid single and multi-page statements',()=>{
+  assert.equal(L.accountStatementPdf(null),null)
+  const db=L.blank()
+  db.accounts.push({id:'bank',name:'HDFC (Main)',kind:'Bank',opening:100000})
+  const emptyPdf=L.accountStatementPdf(L.accountStatement(db,'bank'),{currency:'INR',accounts:db.accounts,exported:'2027-01-02'})
+  assert.ok(emptyPdf instanceof Uint8Array)
+  const emptyText=Buffer.from(emptyPdf).toString('latin1')
+  assert.ok(emptyText.startsWith('%PDF-1.4\n'))
+  assert.ok(emptyText.endsWith('%%EOF\n'))
+  assert.ok(emptyText.includes('HDFC \\(Main\\)'))
+  assert.ok(emptyText.includes('No transactions have been recorded for this account.'))
+  assert.ok(emptyText.includes('Page 1 of 1'))
+
+  for(let i=1;i<=30;i++){
+    db.rows.push({
+      id:'r'+i,
+      date:'2026-12-'+String((i%28)+1).padStart(2,'0'),
+      type:i%3===0?'Transfer':'Expense',
+      account:'bank',
+      to:i%3===0?'cash':undefined,
+      amount:i*1000,
+      cat:i%3===0?'Transfer':'Food & dining',
+      name:`Item #${i} (₹${i}) \\ test`
+    })
+  }
+  const multiPdf=L.accountStatementPdf(L.accountStatement(db,'bank'),{currency:'INR',accounts:db.accounts,exported:'2027-01-02'})
+  const multiText=Buffer.from(multiPdf).toString('latin1')
+  assert.ok(multiText.includes('/Count 2'))
+  assert.ok(multiText.includes('Page 1 of 2'))
+  assert.ok(multiText.includes('Page 2 of 2'))
+  assert.ok(multiText.includes('To Cash'))
+  assert.ok(multiText.includes('Item #1 \\(Rs. 1\\) \\\\ test'))
+  // Verify xref byte offsets point to each object's exact header.
+  const xrefMatch=multiText.match(/xref\n0 (\d+)\n([\s\S]*?)trailer/)
+  assert.ok(xrefMatch)
+  const lines=xrefMatch[2].trim().split('\n')
+  assert.equal(lines.length,Number(xrefMatch[1]))
+  for(let id=1;id<lines.length;id++){
+    const offset=Number(lines[id].slice(0,10))
+    assert.ok(multiText.slice(offset,offset+12).startsWith(`${id} 0 obj\n`),`invalid xref offset for obj ${id}`)
+  }
+})
