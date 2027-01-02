@@ -56,6 +56,7 @@ localStorage.setItem('artha.storagePrefix',storagePrefix)
 let mode=localStorage.getItem(storagePrefix+'.mode')==='personal'?'personal':'demo'
 let snapshot
 let db,page='Overview',month=monthKey(new Date()),range=6,reportYear=String(new Date().getFullYear()),filters={},timer
+let accountLedgerId=''
 function load(){
   snapshot=mode==="personal"?state.body:localStorage.getItem(storagePrefix+'.demo')
   return Planner.upgrade(snapshot?JSON.parse(snapshot):mode==='demo'?sample(new Date()):blank())
@@ -250,14 +251,44 @@ function accounts(){
   return `<section><div class="heading"><h2>Total balance · ${money(totalBalance(db,month),2)}</h2>${btn('account',icon('plus')+'Add account','border')}</div>
   ${db.accounts.map(a=>`<div class="account">${badge(accountBadges.get(a.kind)||['wallet','accent'])}${btn('history','<b>'+esc(a.name)+'</b><span>'+a.kind+'</span>','accountTitle',a.id)}${details(a)}${btn('account',icon('edit'),'round',a.id,'Edit '+a.name)}</div>`).join('')}</section>`
 }
+function accountLedger(){
+  const a=db.accounts.find(account=>account.id===accountLedgerId)
+  if(!a)return '<section><p class="empty">Account not found.</p></section>'
+  const entries=db.rows.filter(r=>r.account===a.id||r.to===a.id).sort((x,y)=>x.date.localeCompare(y.date)||String(x.id).localeCompare(String(y.id)))
+  let running=a.opening
+  const statement=entries.map(r=>{
+    const incoming=r.to===a.id
+    const debit=!incoming&&(r.type==='Expense'||r.type==='Transfer')
+    const credit=incoming||r.type==='Income'
+    const impact=credit?r.amount:-r.amount
+    running+=impact
+    const other=incoming?accountName(r.account):r.to?accountName(r.to):''
+    return `<div class="ledgerRow">
+      <span class="ledgerDate">${new Date(r.date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}</span>
+      <span class="ledgerDescription"><b>${btn('transaction',esc(r.name),'editRow',r.id,'Edit '+r.name)}</b><small>${esc(r.type)}${other?' · '+esc(incoming?'From ':'To ')+esc(other):''}${r.cat&&r.cat!=='Transfer'?' · '+esc(r.cat):''}</small></span>
+      <span class="ledgerAmount debit">${debit?money(r.amount,2):'—'}</span>
+      <span class="ledgerAmount credit">${credit?money(r.amount,2):'—'}</span>
+      <b class="ledgerBalance ${running<0?'negative':''}">${money(running,2)}</b>
+    </div>`
+  }).join('')
+  return `<section class="ledgerPanel">
+    <div class="ledgerHero"><div><p class="eyebrow">Account statement</p><h2>${esc(a.name)}</h2><p class="reportSub">${esc(a.kind)} · Opening balance ${money(a.opening,2)}</p></div><div class="ledgerCurrent"><span>Current balance</span><strong>${money(running,2)}</strong></div></div>
+    <div class="ledgerTable" role="table" aria-label="${esc(a.name)} account statement">
+      <div class="ledgerRow ledgerLabels" role="row"><span>Date</span><span>Description</span><span>Debit</span><span>Credit</span><span>Balance</span></div>
+      <div class="ledgerRow openingRow"><span></span><span><b>Opening balance</b><small>Before recorded transactions</small></span><span>—</span><span>—</span><b class="ledgerBalance">${money(a.opening,2)}</b></div>
+      ${statement||'<p class="empty">No transactions have been recorded for this account.</p>'}
+    </div>
+  </section>`
+}
 function render(){
   document.documentElement.classList.toggle("masked",hiddenAmounts)
   $('nav').innerHTML=[...pages,'More'].map(p=>btn(p,icon(p)+p,(page===p||p==='More'&&extras.includes(page))?'active':'')).join('')
   $('.tools').innerHTML=(mode==='demo'?btn('settings','Demo','demo'):'')+btn('mask',icon(hiddenAmounts?'hide':'eye',21),'round','',hiddenAmounts?'Show amounts':'Hide amounts')+btn('settings',icon('settings',21),'round','','Settings')+btn('settings',icon('user',19),'profile','','Profile and data')
   const actions=page==='Subscriptions'?btn('subscription',icon('plus',20)+'Add subscription','primary'):
     btn('month',icon('calendar')+dateLabel(month)+icon('chevron',15),'border')+btn('transaction',icon('plus',20)+'Add transaction','primary')
-  main.innerHTML=`<div class="title"><div><h1>${page}</h1>${mode==="personal"?btn("sync",'<span id="dbStatus">'+esc(status)+'</span>',"dbBadge"):""}</div><div class="actions">${actions}</div></div>`+
-    (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Insights'?insights():page==='Reports'?reports():more())
+  const ledgerActions=page==='Account ledger'?btn('backAccounts',icon('prev')+'Back to accounts','border')+btn('transaction',icon('plus',20)+'Add transaction','primary'):actions
+  main.innerHTML=`<div class="title"><div><h1>${page==='Account ledger'?'Ledger':page}</h1>${mode==="personal"?btn("sync",'<span id="dbStatus">'+esc(status)+'</span>',"dbBadge"):""}</div><div class="actions">${ledgerActions}</div></div>`+
+    (page==='Overview'?summary()+alerts()+'<div class="charts">'+cashflow()+breakdown()+'</div><section class="recent"><div class="heading"><h2>Recent transactions</h2>'+btn('Transactions','View all '+icon('next',15),'link')+'</div>'+table(true)+'</section>':page==='Transactions'?transactions():page==='Budgets'?budgets():page==='Insights'?insights():page==='Reports'?reports():page==='Account ledger'?accountLedger():more())
 }
 function modal(title,body,submit='',remove=''){
   dialog.innerHTML=`<form><div class="heading"><h2>${title}</h2>${btn('close',icon('close',22),'round','','Close')}</div>${body}<div role="alert"></div>${submit?`<footer>${remove?btn('delete','Delete','danger'):''}${btn('close','Cancel','border')}<button class="primary">${submit}</button></footer>`:''}</form>`
@@ -531,7 +562,9 @@ document.addEventListener('click',e=>{
     case 'reportYearTransactions':go('Transactions',{all:true,year:id});break
     case 'category':openActivity({cat:id});break
     case 'hashtag':go('Transactions',{...filters,tag:id});break
-    case 'history':openActivity({account:id,all:true});break
+    case 'history':accountLedgerId=id;go('Account ledger');break
+    case 'backAccounts':accountLedgerId='';filters={};go('Accounts');break
+    case 'Accounts':go('Accounts');break
     case 'switch':
       activityRoutes.clear()
       mode=mode==='demo'?'personal':'demo';localStorage.setItem(storagePrefix+'.mode',mode)
