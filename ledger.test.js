@@ -213,3 +213,34 @@ test('account statement PDF renders valid single and multi-page statements',()=>
     assert.ok(multiText.slice(offset,offset+12).startsWith(`${id} 0 obj\n`),`invalid xref offset for obj ${id}`)
   }
 })
+test('all accounts ledger PDF consolidates summary and individual account statements',()=>{
+  assert.equal(L.allAccountsLedgerPdf(null),null)
+  assert.equal(L.allAccountsLedgerPdf({accounts:[],rows:[]}),null)
+  const db=L.blank()
+  db.accounts.push({id:'bank',name:'HDFC Bank',kind:'Bank',opening:50000})
+  db.rows.push(
+    {id:'1',date:'2026-12-01',type:'Income',account:'bank',amount:25000,cat:'Salary',name:'Salary'},
+    {id:'2',date:'2026-12-02',type:'Transfer',account:'bank',to:'cash',amount:10000,cat:'Transfer',name:'ATM withdrawal'}
+  )
+  const pdf=L.allAccountsLedgerPdf(db,{exported:'2027-01-02'})
+  assert.ok(pdf instanceof Uint8Array)
+  const text=Buffer.from(pdf).toString('latin1')
+  assert.ok(text.startsWith('%PDF-1.4\n'))
+  assert.ok(text.endsWith('%%EOF\n'))
+  assert.ok(text.includes('ALL ACCOUNTS LEDGER'))
+  assert.ok(text.includes('Consolidated account statements'))
+  assert.ok(text.includes('/Count 3'))
+  assert.ok(text.includes('Page 1 of 3'))
+  assert.ok(text.includes('Page 2 of 3'))
+  assert.ok(text.includes('Page 3 of 3'))
+  assert.ok(text.includes('HDFC Bank'))
+  assert.ok(text.includes('ATM withdrawal'))
+  const xrefMatch=text.match(/xref\n0 (\d+)\n([\s\S]*?)trailer/)
+  assert.ok(xrefMatch)
+  const lines=xrefMatch[2].trim().split('\n')
+  assert.equal(lines.length,Number(xrefMatch[1]))
+  for(let id=1;id<lines.length;id++){
+    const offset=Number(lines[id].slice(0,10))
+    assert.ok(text.slice(offset,offset+12).startsWith(`${id} 0 obj\n`),`invalid xref offset for obj ${id}`)
+  }
+})

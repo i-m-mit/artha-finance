@@ -313,5 +313,28 @@ do {
   precondition(multiStr.contains("Page 2 of 2"))
   precondition(multiStr.contains("To Cash"))
   precondition(multiStr.contains("Item #1 \\(Rs. 1\\) \\\\ test"))
+
+  var emptyAccountsLedger = Ledger()
+  emptyAccountsLedger.accounts = []
+  precondition(emptyAccountsLedger.allAccountsLedgerPDF(exported: "2027-01-02") == nil)
+
+  var allLedger = Ledger()
+  allLedger.accounts.append(Account(id: "bank", name: "HDFC Bank", opening: 50_000, kind: "Bank"))
+  allLedger.rows.append(contentsOf: [
+    Entry(id: "1", name: "Salary", amount: 25_000, type: .income, account: "bank", cat: "Salary", date: "2026-12-01"),
+    Entry(id: "2", name: "ATM withdrawal", amount: 10_000, type: .transfer, account: "bank", to: allLedger.accounts[0].id, cat: "Transfer", date: "2026-12-02")
+  ])
+  let allPDF = allLedger.allAccountsLedgerPDF(exported: "2027-01-02")!
+  let allStr = String(decoding: allPDF, as: UTF8.self)
+  precondition(allStr.hasPrefix("%PDF-1.4\n"))
+  precondition(allStr.hasSuffix("%%EOF\n"))
+  precondition(allStr.contains("ALL ACCOUNTS LEDGER"))
+  precondition(allStr.contains("Consolidated account statements"))
+  precondition(allStr.contains("/Count 3"))
+  precondition(allStr.contains("Page 1 of 3"))
+  precondition(allStr.contains("Page 2 of 3"))
+  precondition(allStr.contains("Page 3 of 3"))
+  precondition(allStr.contains("HDFC Bank"))
+  precondition(allStr.contains("ATM withdrawal"))
   print("Account statement PDF checks passed")
 }

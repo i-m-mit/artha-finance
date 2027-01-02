@@ -1,4 +1,4 @@
-const {categories,monthKey,shift,sum,period,totals,balance,accountStatement,accountStatementPdf,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}=Ledger
+const {categories,monthKey,shift,sum,period,totals,balance,accountStatement,accountStatementPdf,allAccountsLedgerPdf,totalBalance,spending,blank,sample,parseTags,tagsFor,tagText}=Ledger
 const $=s=>document.querySelector(s)
 const main=$('main'), dialog=$('dialog')
 const paths={
@@ -244,7 +244,7 @@ function accounts(){
     const outstanding=Math.max(0,-current),available=Math.max(0,a.creditLimit-outstanding)
     return `<div class="accountCredit"><b>${money(outstanding,2)}</b><small>${money(available,2)} available of ${money(a.creditLimit,2)}</small></div>`
   }
-  return `<section><div class="heading"><h2>Total balance · ${money(totalBalance(db,month),2)}</h2>${btn('account',icon('plus')+'Add account','border')}</div>
+  return `<section><div class="heading"><h2>Total balance · ${money(totalBalance(db,month),2)}</h2><div class="actions">${db.accounts.length?btn('exportAllLedgersPdf',icon('download')+' Export all PDF','border'):''}${btn('account',icon('plus')+'Add account','border')}</div></div>
   ${db.accounts.map(a=>`<div class="account">${badge(accountBadges.get(a.kind)||['wallet','accent'])}${btn('history','<b>'+esc(a.name)+'</b><span>'+a.kind+'</span>','accountTitle',a.id)}${details(a)}${btn('account',icon('edit'),'round',a.id,'Edit '+a.name)}</div>`).join('')}</section>`
 }
 // ── Account views ────────────────────────────────────────────────────────────
@@ -522,6 +522,13 @@ function exportLedgerPdf(){
   a.href=url;a.download='artha-ledger-'+slug+'-'+today()+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
   notify('Account ledger PDF downloaded')
 }
+function exportAllLedgersPdf(){
+  const pdf=allAccountsLedgerPdf(db,{currency:db.currency,accounts:db.accounts,exported:today()})
+  if(!pdf)return
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([pdf],{type:'application/pdf'}))
+  a.href=url;a.download='artha-all-ledgers-'+today()+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+  notify('All account ledgers PDF downloaded')
+}
 function csv(){
   const body=rows().map(r=>[r.date,r.name,r.type,r.cat,accountName(r.account),accountName(r.to)||'',(r.amount/100).toFixed(2),db.currency,r.note||'',tagText(r)])
   const quote=v=>'"'+(/^[=+@\-\t\r]/.test(v)?"'":'')+v.replaceAll('"','""')+'"'
@@ -577,6 +584,7 @@ document.addEventListener('click',e=>{
     case 'restore':$('#file').click();break
     case 'export':csv();break
     case 'exportLedgerPdf':exportLedgerPdf();break
+    case 'exportAllLedgersPdf':exportAllLedgersPdf();break
     case 'exportXlsx':exportXlsx(page==='Reports'?reportRows():rows(),page==='Reports'?'Year '+reportYear:'');break
     case 'settings':settings();break
     case 'pairingCode':showPairingCode();break

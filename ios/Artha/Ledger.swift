@@ -169,11 +169,19 @@ struct Ledger: Codable {
 
   func accountStatementPDF(for id: String, exported: String = Date().ledgerDay) -> Data? {
     guard let statement = accountStatement(for: id) else { return nil }
+    return buildStatementsPDF([statement], exported: exported, includeOverview: false)
+  }
+
+  func allAccountsLedgerPDF(exported: String = Date().ledgerDay) -> Data? {
+    let statements = accounts.compactMap { accountStatement(for: $0.id) }
+    guard !statements.isEmpty else { return nil }
+    return buildStatementsPDF(statements, exported: exported, includeOverview: true)
+  }
+
+  private func buildStatementsPDF(_ statements: [AccountStatement], exported: String, includeOverview: Bool) -> Data? {
+    guard !statements.isEmpty else { return nil }
     let accountNames = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0.name) })
     let cur = currency
-    let opening = statement.opening
-    let entries = statement.entries
-    let closing = statement.closing
 
     func clean(_ value: String) -> String {
       let replaced = value
@@ -254,9 +262,6 @@ struct Ledger: Codable {
       return day
     }
 
-    let totalDebits = entries.reduce(0) { $0 + $1.debit }
-    let totalCredits = entries.reduce(0) { $0 + $1.credit }
-
     var pages = [[String]]()
     var ops = [String]()
     var y = 800.0
@@ -277,6 +282,65 @@ struct Ledger: Codable {
     func hline(_ x1: Double, _ x2: Double, _ yy: Double, rgb: String = "0.88 0.89 0.92") {
       ops.append(String(format: "0.6 w %@ RG %.2f %.2f m %.2f %.2f l S", rgb, x1, yy, x2, yy))
     }
+    func drawOverviewHeader() {
+      rect(40, y - 18, 515, 22, fillRgb: "0.93 0.92 0.98")
+      txt(48, y - 11, "ACCOUNT", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      txtRight(280, y - 11, "OPENING", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      txtRight(368, y - 11, "DEBITS", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      txtRight(456, y - 11, "CREDITS", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      txtRight(547, y - 11, "CLOSING", size: 8, bold: true, rgb: "0.38 0.40 0.48")
+      y -= 22
+    }
+    func newOverviewPage(first: Bool) {
+      if !ops.isEmpty { pages.append(ops) }
+      ops = []
+      if first {
+        let totalOpening = statements.reduce(0) { $0 + $1.opening }
+        let totalDebits = statements.reduce(0) { $0 + $1.entries.reduce(0) { $0 + $1.debit } }
+        let totalCredits = statements.reduce(0) { $0 + $1.entries.reduce(0) { $0 + $1.credit } }
+        let totalClosing = statements.reduce(0) { $0 + $1.closing }
+        let totalEntries = statements.reduce(0) { $0 + $1.entries.count }
+        txt(40, 800, "ARTHA  |  ALL ACCOUNTS LEDGER", size: 8.5, bold: true, rgb: "0.314 0.251 0.812")
+        txt(40, 778, "Consolidated account statements", size: 18, bold: true)
+        txt(40, 761, "\(statements.count) account\(statements.count == 1 ? "" : "s")  |  Currency: \(cur)  |  Exported: \(exported)", size: 8.5, rgb: "0.42 0.45 0.52")
+        txtRight(555, 786, "TOTAL BALANCE", size: 8, bold: true, rgb: "0.42 0.45 0.52")
+        txtRight(555, 766, pdfMoney(totalClosing), size: 15, bold: true, rgb: totalClosing < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
+        rect(40, 702, 515, 44, fillRgb: "0.965 0.96 0.99", strokeRgb: "0.88 0.87 0.94")
+        let cols: [(String, String, String)] = [
+          ("OPENING TOTAL", pdfMoney(totalOpening), "0.11 0.12 0.16"),
+          ("TOTAL DEBITS", pdfMoney(totalDebits), "0.78 0.16 0.16"),
+          ("TOTAL CREDITS", pdfMoney(totalCredits), "0.11 0.50 0.29"),
+          ("TRANSACTIONS", "\(totalEntries)", "0.11 0.12 0.16")
+        ]
+        for (i, col) in cols.enumerated() {
+          let cx = 52.0 + Double(i) * 128.0
+          txt(cx, 731, col.0, size: 7.5, bold: true, rgb: "0.42 0.45 0.52")
+          txt(cx, 714, col.1, size: 10.5, bold: true, rgb: col.2)
+        }
+        y = 684
+      } else {
+        txt(40, 802, "All Accounts Ledger - Summary (continued)", size: 10, bold: true, rgb: "0.314 0.251 0.812")
+        txtRight(555, 802, "Exported: \(exported)", size: 8.5, rgb: "0.42 0.45 0.52")
+        y = 786
+      }
+      drawOverviewHeader()
+    }
+    if includeOverview {
+      newOverviewPage(first: true)
+      for st in statements {
+        if y - 34 < 56 { newOverviewPage(first: false) }
+        let debits = st.entries.reduce(0) { $0 + $1.debit }
+        let credits = st.entries.reduce(0) { $0 + $1.credit }
+        txt(48, y - 13, fitText(st.account.name, maxWidth: 148, size: 9.2, bold: true), size: 9.2, bold: true)
+        txt(48, y - 25, "\(st.account.kind) | \(st.entries.count) entr\(st.entries.count == 1 ? "y" : "ies")", size: 7.8, rgb: "0.42 0.45 0.52")
+        txtRight(280, y - 17, pdfMoney(st.opening), size: 8.8, rgb: "0.25 0.28 0.34")
+        txtRight(368, y - 17, pdfMoney(debits), size: 8.8, rgb: debits > 0 ? "0.78 0.16 0.16" : "0.42 0.45 0.52")
+        txtRight(456, y - 17, pdfMoney(credits), size: 8.8, rgb: credits > 0 ? "0.11 0.50 0.29" : "0.42 0.45 0.52")
+        txtRight(547, y - 17, pdfMoney(st.closing), size: 9, bold: true, rgb: st.closing < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
+        y -= 34
+        hline(40, 555, y)
+      }
+    }
     func drawTableHeader() {
       rect(40, y - 18, 515, 22, fillRgb: "0.93 0.92 0.98")
       txt(48, y - 11, "DATE", size: 8, bold: true, rgb: "0.38 0.40 0.48")
@@ -286,64 +350,71 @@ struct Ledger: Codable {
       txtRight(547, y - 11, "BALANCE", size: 8, bold: true, rgb: "0.38 0.40 0.48")
       y -= 22
     }
-    func newPage(first: Bool) {
-      if !ops.isEmpty { pages.append(ops) }
-      ops = []
-      if first {
-        txt(40, 800, "ARTHA  |  ACCOUNT STATEMENT", size: 8.5, bold: true, rgb: "0.314 0.251 0.812")
-        txt(40, 778, fitText(statement.account.name, maxWidth: 330, size: 18, bold: true), size: 18, bold: true)
-        txt(40, 761, "\(statement.account.kind)  |  Currency: \(cur)  |  Exported: \(exported)", size: 8.5, rgb: "0.42 0.45 0.52")
-        txtRight(555, 786, "CURRENT BALANCE", size: 8, bold: true, rgb: "0.42 0.45 0.52")
-        txtRight(555, 766, pdfMoney(closing), size: 15, bold: true, rgb: closing < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
-        rect(40, 702, 515, 44, fillRgb: "0.965 0.96 0.99", strokeRgb: "0.88 0.87 0.94")
-        let cols: [(String, String, String)] = [
-          ("OPENING BALANCE", pdfMoney(opening), "0.11 0.12 0.16"),
-          ("TOTAL DEBITS", pdfMoney(totalDebits), "0.78 0.16 0.16"),
-          ("TOTAL CREDITS", pdfMoney(totalCredits), "0.11 0.50 0.29"),
-          ("ENTRIES", "\(entries.count)", "0.11 0.12 0.16")
-        ]
-        for (i, col) in cols.enumerated() {
-          let cx = 52.0 + Double(i) * 128.0
-          txt(cx, 731, col.0, size: 7.5, bold: true, rgb: "0.42 0.45 0.52")
-          txt(cx, 714, col.1, size: 10.5, bold: true, rgb: col.2)
+    for statement in statements {
+      let opening = statement.opening
+      let entries = statement.entries
+      let closing = statement.closing
+      let totalDebits = entries.reduce(0) { $0 + $1.debit }
+      let totalCredits = entries.reduce(0) { $0 + $1.credit }
+      func newPage(first: Bool) {
+        if !ops.isEmpty { pages.append(ops) }
+        ops = []
+        if first {
+          txt(40, 800, "ARTHA  |  ACCOUNT STATEMENT", size: 8.5, bold: true, rgb: "0.314 0.251 0.812")
+          txt(40, 778, fitText(statement.account.name, maxWidth: 330, size: 18, bold: true), size: 18, bold: true)
+          txt(40, 761, "\(statement.account.kind)  |  Currency: \(cur)  |  Exported: \(exported)", size: 8.5, rgb: "0.42 0.45 0.52")
+          txtRight(555, 786, "CURRENT BALANCE", size: 8, bold: true, rgb: "0.42 0.45 0.52")
+          txtRight(555, 766, pdfMoney(closing), size: 15, bold: true, rgb: closing < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
+          rect(40, 702, 515, 44, fillRgb: "0.965 0.96 0.99", strokeRgb: "0.88 0.87 0.94")
+          let cols: [(String, String, String)] = [
+            ("OPENING BALANCE", pdfMoney(opening), "0.11 0.12 0.16"),
+            ("TOTAL DEBITS", pdfMoney(totalDebits), "0.78 0.16 0.16"),
+            ("TOTAL CREDITS", pdfMoney(totalCredits), "0.11 0.50 0.29"),
+            ("ENTRIES", "\(entries.count)", "0.11 0.12 0.16")
+          ]
+          for (i, col) in cols.enumerated() {
+            let cx = 52.0 + Double(i) * 128.0
+            txt(cx, 731, col.0, size: 7.5, bold: true, rgb: "0.42 0.45 0.52")
+            txt(cx, 714, col.1, size: 10.5, bold: true, rgb: col.2)
+          }
+          y = 684
+        } else {
+          txt(40, 802, fitText("\(statement.account.name) - Account Statement (continued)", maxWidth: 380, size: 10, bold: true), size: 10, bold: true, rgb: "0.314 0.251 0.812")
+          txtRight(555, 802, "Exported: \(exported)", size: 8.5, rgb: "0.42 0.45 0.52")
+          y = 786
         }
-        y = 684
-      } else {
-        txt(40, 802, fitText("\(statement.account.name) - Account Statement (continued)", maxWidth: 380, size: 10, bold: true), size: 10, bold: true, rgb: "0.314 0.251 0.812")
-        txtRight(555, 802, "Exported: \(exported)", size: 8.5, rgb: "0.42 0.45 0.52")
-        y = 786
+        drawTableHeader()
       }
-      drawTableHeader()
-    }
 
-    newPage(first: true)
-    rect(40, y - 30, 515, 30, fillRgb: "0.98 0.98 0.99")
-    txt(122, y - 13, "Opening balance", size: 9.5, bold: true)
-    txt(122, y - 24, "Before recorded transactions", size: 8, rgb: "0.42 0.45 0.52")
-    txtRight(388, y - 17, "-", size: 9.5, rgb: "0.42 0.45 0.52")
-    txtRight(468, y - 17, "-", size: 9.5, rgb: "0.42 0.45 0.52")
-    txtRight(547, y - 17, pdfMoney(opening), size: 9.5, bold: true, rgb: opening < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
-    y -= 30
-    hline(40, 555, y)
+      newPage(first: true)
+      rect(40, y - 30, 515, 30, fillRgb: "0.98 0.98 0.99")
+      txt(122, y - 13, "Opening balance", size: 9.5, bold: true)
+      txt(122, y - 24, "Before recorded transactions", size: 8, rgb: "0.42 0.45 0.52")
+      txtRight(388, y - 17, "-", size: 9.5, rgb: "0.42 0.45 0.52")
+      txtRight(468, y - 17, "-", size: 9.5, rgb: "0.42 0.45 0.52")
+      txtRight(547, y - 17, pdfMoney(opening), size: 9.5, bold: true, rgb: opening < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
+      y -= 30
+      hline(40, 555, y)
 
-    if entries.isEmpty {
-      txt(48, y - 24, "No transactions have been recorded for this account.", size: 9.5, rgb: "0.42 0.45 0.52")
-    } else {
-      for entry in entries {
-        if y - 34 < 56 { newPage(first: false) }
-        let r = entry.row
-        let other = accountNames[entry.counterpartID] ?? ""
-        let dir = other.isEmpty ? "" : " | " + (entry.incoming ? "From " : "To ") + other
-        let cat = r.cat != "Transfer" ? " | " + r.cat : ""
-        let meta = r.type.rawValue + dir + cat
-        txt(48, y - 13, fmtDate(r.date), size: 8.8, rgb: "0.25 0.28 0.34")
-        txt(122, y - 13, fitText(r.name, maxWidth: 192, size: 9.2, bold: true), size: 9.2, bold: true)
-        txt(122, y - 25, fitText(meta, maxWidth: 192, size: 7.8), size: 7.8, rgb: "0.42 0.45 0.52")
-        txtRight(388, y - 17, entry.debit > 0 ? pdfMoney(entry.debit) : "-", size: 9, rgb: entry.debit > 0 ? "0.78 0.16 0.16" : "0.42 0.45 0.52")
-        txtRight(468, y - 17, entry.credit > 0 ? pdfMoney(entry.credit) : "-", size: 9, rgb: entry.credit > 0 ? "0.11 0.50 0.29" : "0.42 0.45 0.52")
-        txtRight(547, y - 17, pdfMoney(entry.balance), size: 9, bold: true, rgb: entry.balance < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
-        y -= 34
-        hline(40, 555, y)
+      if entries.isEmpty {
+        txt(48, y - 24, "No transactions have been recorded for this account.", size: 9.5, rgb: "0.42 0.45 0.52")
+      } else {
+        for entry in entries {
+          if y - 34 < 56 { newPage(first: false) }
+          let r = entry.row
+          let other = accountNames[entry.counterpartID] ?? ""
+          let dir = other.isEmpty ? "" : " | " + (entry.incoming ? "From " : "To ") + other
+          let cat = r.cat != "Transfer" ? " | " + r.cat : ""
+          let meta = r.type.rawValue + dir + cat
+          txt(48, y - 13, fmtDate(r.date), size: 8.8, rgb: "0.25 0.28 0.34")
+          txt(122, y - 13, fitText(r.name, maxWidth: 192, size: 9.2, bold: true), size: 9.2, bold: true)
+          txt(122, y - 25, fitText(meta, maxWidth: 192, size: 7.8), size: 7.8, rgb: "0.42 0.45 0.52")
+          txtRight(388, y - 17, entry.debit > 0 ? pdfMoney(entry.debit) : "-", size: 9, rgb: entry.debit > 0 ? "0.78 0.16 0.16" : "0.42 0.45 0.52")
+          txtRight(468, y - 17, entry.credit > 0 ? pdfMoney(entry.credit) : "-", size: 9, rgb: entry.credit > 0 ? "0.11 0.50 0.29" : "0.42 0.45 0.52")
+          txtRight(547, y - 17, pdfMoney(entry.balance), size: 9, bold: true, rgb: entry.balance < 0 ? "0.78 0.16 0.16" : "0.11 0.12 0.16")
+          y -= 34
+          hline(40, 555, y)
+        }
       }
     }
     pages.append(ops)

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct More: View {
   @EnvironmentObject var s: Store
@@ -89,6 +90,7 @@ struct More: View {
 private struct Accounts: View {
   @EnvironmentObject var s: Store
   @State private var selectedAccount: String?
+  @State private var exportAllPDF = false
   var body: some View {
     let db = s.db
     List {
@@ -126,6 +128,23 @@ private struct Accounts: View {
     }
     .listSectionSpacing(14)
     .navigationTitle("Accounts")
+    .toolbar {
+      if !db.accounts.isEmpty {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Export all PDF", systemImage: "arrow.down.doc") {
+            exportAllPDF = true
+          }
+        }
+      }
+    }
+    .fileExporter(
+      isPresented: $exportAllPDF,
+      document: exportAllPDF ? db.allAccountsLedgerPDF().map(Export.init) : nil,
+      contentType: .pdf,
+      defaultFilename: "Artha all ledgers \(Date().ledgerDay)"
+    ) {
+      if case .failure = $0 { s.error = "PDF export failed." }
+    }
     .navigationDestination(item: $selectedAccount) { id in
       AccountLedgerView(accountID: id)
     }
